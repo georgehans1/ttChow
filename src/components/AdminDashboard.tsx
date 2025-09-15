@@ -1,20 +1,35 @@
+"use client";
 import { useState } from 'react';
+import { Users, ShoppingBag, ChefHat, Plus, Edit, Trash2, Clock, Package, CheckCircle, Calendar, TrendingUp, CalendarDays, Store } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { Button } from './ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
-import { Textarea } from './ui/textarea';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { Switch } from './ui/switch';
-import { ImageWithFallback } from './figma/ImageWithFallback';
-import { Users, ShoppingBag, ChefHat, Plus, Edit, Trash2, Clock, Package, CheckCircle, Calendar, TrendingUp, CalendarDays } from 'lucide-react';
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
+import { Label } from './ui/label';
+import { Input } from './ui/input';
+import { Textarea } from './ui/textarea';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { toast } from 'sonner';
 
 // Types
+interface Vendor {
+  id: string;
+  name: string;
+  phone: string;
+  location: string;
+  email: string;
+  isActive: boolean;
+  orderingDeadline: string;
+  createdAt: string;
+  image?: string;
+  description?: string;
+  rating?: number;
+  preparationTime?: number;
+}
+
 interface MenuItem {
   id: string;
   name: string;
@@ -24,6 +39,7 @@ interface MenuItem {
   image: string;
   available: boolean;
   availableToday: boolean;
+  vendorId: string;
   options?: {
     spiceLevel?: string[];
     size?: string[];
@@ -70,6 +86,7 @@ const mockMenu: MenuItem[] = [
     image: 'https://images.unsplash.com/photo-1665332195309-9d75071138f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqb2xsb2YlMjByaWNlJTIwd2VzdCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEyOHww&ixlib=rb-4.1.0&q=80&w=1080',
     available: true,
     availableToday: true,
+    vendorId: 'vendor-1',
     options: {
       spiceLevel: ['Mild', 'Medium', 'Hot'],
       extras: [
@@ -91,224 +108,12 @@ const mockMenu: MenuItem[] = [
     image: 'https://images.unsplash.com/photo-1642741580389-87dd75d913f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiYW5rdSUyMHRpbGFwaWElMjBnaGFuYSUyMGZpc2h8ZW58MXx8fHwxNzU2NDk0MTMyfDA&ixlib=rb-4.1.0&q=80&w=1080',
     available: true,
     availableToday: true,
+    vendorId: 'vendor-2',
     options: {
       spiceLevel: ['Mild', 'Medium', 'Hot', 'Extra Hot'],
       extras: [
         { name: 'Extra Fish', price: 15.00 },
         { name: 'Okro Stew', price: 8.00 }
-      ]
-    }
-  },
-  {
-    id: '3',
-    name: 'Fufu with Light Soup',
-    description: 'Traditional pounded yam and cassava with aromatic light soup and assorted meat',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Single meat with standard fufu' },
-      { name: 'Premium', price: 50.00, description: 'Assorted meat with larger fufu portion' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1741026079032-7cb660e44bad?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxmdWZ1JTIwc291cCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEzN3ww&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Extra Meat', price: 12.00 },
-        { name: 'Fish', price: 10.00 }
-      ]
-    }
-  },
-  {
-    id: '4',
-    name: 'Waakye',
-    description: 'Rice and beans cooked with millet leaves, served with stew, gari, and protein',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard portion with chicken and egg' },
-      { name: 'Premium', price: 50.00, description: 'Large portion with fish, chicken, wele, and extras' }
-    ],
-    category: 'Rice Dishes',
-    image: 'https://images.unsplash.com/photo-1610592309005-0f92c8e39cec?q=80&w=2574&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Sausage', price: 6.00 },
-        { name: 'Extra Gari', price: 2.00 },
-        { name: 'Shito', price: 3.00 }
-      ]
-    }
-  },
-  {
-    id: '5',
-    name: 'Plantain with Beans Stew',
-    description: 'Black-eyed peas cooked in palm oil with fried plantains',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard beans with plantain' },
-      { name: 'Premium', price: 50.00, description: 'Extra beans, fish, and more plantain' }
-    ],
-    category: 'Bean Dishes',
-    image: 'https://as2.ftcdn.net/jpg/04/65/67/29/1000_F_465672953_ggV2icFWz85mfvV981IXUJhzJQaNVHYb.jpg',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Fish', price: 10.00 },
-        { name: 'Gari', price: 2.00 }
-      ]
-    }
-  },
-  {
-    id: '6',
-    name: 'Kenkey with Fish',
-    description: 'Fermented corn dumpling served with grilled fish and hot pepper sauce',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'One kenkey ball with single fish' },
-      { name: 'Premium', price: 50.00, description: 'Two kenkey balls with double fish and shrimp' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1725393325387-07f0d4951528?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrZW5rZXklMjBmaXNoJTIwZ2hhbmElMjB0cmFkaXRpb25hbCUyMGZvb2R8ZW58MXx8fHwxNzU2NDk0MTU2fDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      spiceLevel: ['Mild', 'Medium', 'Hot'],
-      extras: [
-        { name: 'Extra Fish', price: 12.00 },
-        { name: 'Shrimp', price: 15.00 }
-      ]
-    }
-  },
-  {
-    id: '7',
-    name: 'Omo Tuo with Groundnut Soup',
-    description: 'Rice balls served with rich groundnut soup and assorted meat',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Rice balls with chicken in groundnut soup' },
-      { name: 'Premium', price: 50.00, description: 'Extra rice balls with assorted meat and fish' }
-    ],
-    category: 'Soup Dishes',
-    image: 'https://images.unsplash.com/photo-1591100497919-d3f8bab8ffab?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxvbW8lMjB0dW8lMjByaWNlJTIwYmFsbHMlMjBnaGFuYXxlbnwxfHx8fDE3NTY0OTQ0NjB8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Extra Meat', price: 12.00 },
-        { name: 'Fish', price: 10.00 },
-        { name: 'Extra Rice Balls', price: 6.00 }
-      ]
-    }
-  },
-  {
-    id: '8',
-    name: 'Palava Sauce with Rice',
-    description: 'Spinach stew with dried fish, served with jasmine rice',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard portion with rice and fish' },
-      { name: 'Premium', price: 50.00, description: 'Large portion with extra fish and meat' }
-    ],
-    category: 'Soup Dishes',
-    image: 'https://images.unsplash.com/photo-1708782344137-21c48d98dfcc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwYWxhdmElMjBzYXVjZSUyMGdoYW5hJTIwc3BpbmFjaCUyMHN0ZXd8ZW58MXx8fHwxNzU2NDk0NDY3fDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Extra Fish', price: 12.00 },
-        { name: 'Meat', price: 15.00 }
-      ]
-    }
-  },
-  {
-    id: '9',
-    name: 'Okro Stew with Banku',
-    description: 'Traditional okra stew with tomatoes and fish, served with banku',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard okro stew with banku' },
-      { name: 'Premium', price: 50.00, description: 'Extra stew with assorted seafood' }
-    ],
-    category: 'Soup Dishes',
-    image: 'https://images.unsplash.com/photo-1650815232474-12d5b9375d63?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxva3JvJTIwc3RldyUyMGdoYW5hJTIwYWZyaWNhbiUyMGZvb2R8ZW58MXx8fHwxNzU2NDk0NDcwfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: false,
-    options: {
-      extras: [
-        { name: 'Crab', price: 20.00 },
-        { name: 'Extra Fish', price: 12.00 }
-      ]
-    }
-  },
-  {
-    id: '10',
-    name: 'Kontomire Stew with Ampesi',
-    description: 'Taro leaves stew with dried fish served with boiled yam and plantain',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard stew with boiled yam' },
-      { name: 'Premium', price: 50.00, description: 'Extra stew with yam, plantain, and cassava' }
-    ],
-    category: 'Soup Dishes',
-    image: 'https://images.unsplash.com/photo-1741026079488-f22297dc3036?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrb250b21pcmUlMjBzdGV3JTIwZ2hhbmElMjB0YXJvJTIwbGVhdmVzfGVufDF8fHx8MTc1NjQ5NDQ3NXww&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Extra Fish', price: 10.00 },
-        { name: 'Boiled Egg', price: 3.00 }
-      ]
-    }
-  },
-  {
-    id: '11',
-    name: 'Plain Rice with Stew',
-    description: 'Jasmine rice served with rich tomato stew and your choice of protein',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Rice with chicken stew' },
-      { name: 'Premium', price: 50.00, description: 'Large portion with beef and extra stew' }
-    ],
-    category: 'Rice Dishes',
-    image: 'https://images.unsplash.com/photo-1640542509430-f529fdfce835?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwbGFpbiUyMHJpY2UlMjBnaGFuYSUyMHN0ZXclMjBjaGlja2VufGVufDF8fHx8MTc1NjQ5NDQ3OXww&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Beef', price: 18.00 },
-        { name: 'Fried Plantain', price: 5.00 },
-        { name: 'Boiled Egg', price: 3.00 }
-      ]
-    }
-  },
-  {
-    id: '12',
-    name: 'Tuo Zaafi with Ayoyo Soup',
-    description: 'Northern Ghana millet balls with leafy vegetable soup',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Tuo zaafi with meat soup' },
-      { name: 'Premium', price: 50.00, description: 'Extra tuo zaafi with assorted meat and fish' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1584789900011-0c3d178c58f8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx0dW8lMjB6YWFmaSUyMG1pbGxldCUyMHBvcnJpZGdlJTIwZ2hhbmF8ZW58MXx8fHwxNzU2NDk0NDg2fDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    options: {
-      extras: [
-        { name: 'Guinea Fowl', price: 25.00 },
-        { name: 'Dried Fish', price: 8.00 }
-      ]
-    }
-  },
-  {
-    id: '13',
-    name: 'Konkonte with Palm Nut Soup',
-    description: 'Cassava flour swallow with rich palm nut soup and meat',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard konkonte with chicken palm nut soup' },
-      { name: 'Premium', price: 50.00, description: 'Large portion with crab and assorted meat' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1606964574834-a1d7040eb561?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrb25rb250ZSUyMGNhc3NhdmElMjBmbG91ciUyMGdoYW5hJTIwbWVhbHxlbnwxfHx8fDE3NTY0OTQ0OTB8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: false,
-    options: {
-      extras: [
-        { name: 'Crab', price: 20.00 },
-        { name: 'Smoked Fish', price: 12.00 }
       ]
     }
   }
@@ -346,36 +151,6 @@ const mockOrders: Order[] = [
     total: 50.00,
     status: 'pending',
     orderDate: '2025-08-29T09:15:00Z'
-  },
-  {
-    id: 'ORD-003',
-    customerName: 'Bob Johnson',
-    customerEmail: 'bob@example.com',
-    items: [
-      {
-        menuItem: mockMenu[2],
-        quantity: 2,
-        options: { size: 'Large', extras: ['Extra Meat'] }
-      }
-    ],
-    total: 84.00,
-    status: 'completed',
-    orderDate: '2025-08-29T08:45:00Z'
-  },
-  {
-    id: 'ORD-004',
-    customerName: 'Alice Cooper',
-    customerEmail: 'alice@example.com',
-    items: [
-      {
-        menuItem: mockMenu[4],
-        quantity: 2,
-        options: { spiceLevel: 'Medium', size: 'Regular', extras: ['Groundnuts'] }
-      }
-    ],
-    total: 36.00,
-    status: 'completed',
-    orderDate: '2025-08-28T10:30:00Z'
   }
 ];
 
@@ -406,91 +181,113 @@ const mockCustomers: Customer[] = [
   }
 ];
 
-function MenuItemDialog({ item, onSave, onDelete }: { 
-  item?: MenuItem; 
-  onSave: (item: MenuItem) => void;
+const mockVendors: Vendor[] = [
+  {
+    id: 'vendor-1',
+    name: 'Mama Ama Kitchen',
+    phone: '+233241234567',
+    location: 'East Legon, Accra',
+    email: 'vendor1@example.com',
+    isActive: true,
+    orderingDeadline: '15:00', // 3:00 PM
+    createdAt: '2025-01-01T00:00:00Z',
+    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXN0YXVyYW50JTIwa2l0Y2hlbiUyMGFmcmljYW58ZW58MXx8fHwxNzU2NDk0NzU1fDA&ixlib=rb-4.1.0&q=80&w=1080',
+    description: 'Authentic Ghanaian home-style cooking with recipes passed down through generations.',
+    rating: 4.8,
+    preparationTime: 25
+  },
+  {
+    id: 'vendor-2',
+    name: 'Kofi\'s Chop Bar',
+    phone: '+233244567890',
+    location: 'Osu, Accra',
+    email: 'vendor2@example.com',
+    isActive: true,
+    orderingDeadline: '16:00', // 4:00 PM
+    createdAt: '2025-01-01T00:00:00Z',
+    image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXN0YXVyYW50JTIwZGluaW5nJTIwcm9vbXxlbnwxfHx8fDE3NTY0OTQ3NjB8MA&ixlib=rb-4.1.0&q=80&w=1080',
+    description: 'Traditional chop bar serving hearty portions of local favorites at great prices.',
+    rating: 4.5,
+    preparationTime: 30
+  },
+  {
+    id: 'vendor-3',
+    name: 'Auntie Sarah\'s Place',
+    phone: '+233201234567',
+    location: 'Tema, Accra',
+    email: 'vendor3@example.com',
+    isActive: false,
+    orderingDeadline: '10:30',
+    createdAt: '2025-01-15T00:00:00Z',
+    description: 'Family-owned restaurant specializing in Northern Ghanaian cuisine.',
+    rating: 4.3,
+    preparationTime: 35
+  }
+];
+
+function VendorDialog({ vendor, onSave, onDelete }: { 
+  vendor?: Vendor; 
+  onSave: (vendor: Vendor) => void;
   onDelete?: (id: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [formData, setFormData] = useState<Partial<MenuItem>>(
-    item || {
+  const [formData, setFormData] = useState<Partial<Vendor>>(
+    vendor || {
       name: '',
-      description: '',
-      priceTiers: [
-        { name: 'Regular', price: 40.00, description: 'Standard portion' },
-        { name: 'Premium', price: 50.00, description: 'Large portion with extras' }
-      ],
-      category: '',
-      image: '',
-      available: true,
-      availableToday: true
+      phone: '',
+      location: '',
+      email: '',
+      isActive: true,
+      orderingDeadline: '11:00',
+      description: ''
     }
   );
 
   const handleSave = () => {
-    if (!formData.name || !formData.description || !formData.priceTiers || formData.priceTiers.length === 0 || !formData.category) {
+    if (!formData.name || !formData.phone || !formData.location || !formData.email) {
       toast.error('Please fill in all required fields');
       return;
     }
 
     onSave({
-      id: item?.id || Date.now().toString(),
+      id: vendor?.id || `vendor-${Date.now()}`,
+      createdAt: vendor?.createdAt || new Date().toISOString(),
       ...formData
-    } as MenuItem);
+    } as Vendor);
 
     setIsOpen(false);
-    if (!item) {
+    if (!vendor) {
       setFormData({
         name: '',
-        description: '',
-        priceTiers: [
-          { name: 'Regular', price: 40.00, description: 'Standard portion' },
-          { name: 'Premium', price: 50.00, description: 'Large portion with extras' }
-        ],
-        category: '',
-        image: '',
-        available: true,
-        availableToday: true
+        phone: '',
+        location: '',
+        email: '',
+        isActive: true,
+        orderingDeadline: '11:00',
+        description: ''
       });
     }
-  };
-
-  const addPriceTier = () => {
-    const newTiers = [...(formData.priceTiers || [])];
-    newTiers.push({ name: 'Custom', price: 40.00, description: 'Custom option' });
-    setFormData({ ...formData, priceTiers: newTiers });
-  };
-
-  const removePriceTier = (index: number) => {
-    const newTiers = formData.priceTiers?.filter((_, i) => i !== index) || [];
-    setFormData({ ...formData, priceTiers: newTiers });
-  };
-
-  const updatePriceTier = (index: number, field: string, value: any) => {
-    const newTiers = [...(formData.priceTiers || [])];
-    newTiers[index] = { ...newTiers[index], [field]: value };
-    setFormData({ ...formData, priceTiers: newTiers });
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        {item ? (
+        {vendor ? (
           <Button variant="outline" size="sm">
             <Edit className="h-4 w-4" />
           </Button>
         ) : (
           <Button>
             <Plus className="h-4 w-4 mr-2" />
-            Add Menu Item
+            Add Vendor
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+      <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{item ? 'Edit Menu Item' : 'Add Menu Item'}</DialogTitle>
+          <DialogTitle>{vendor ? 'Edit Vendor' : 'Add Vendor'}</DialogTitle>
           <DialogDescription>
-            {item ? 'Update the menu item details' : 'Add a new item to the menu'}
+            {vendor ? 'Update the vendor details' : 'Add a new vendor to the platform'}
           </DialogDescription>
         </DialogHeader>
         
@@ -501,7 +298,48 @@ function MenuItemDialog({ item, onSave, onDelete }: {
               id="name"
               value={formData.name || ''}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              placeholder="Enter item name"
+              placeholder="Enter vendor name"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input
+              id="email"
+              type="email"
+              value={formData.email || ''}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="Enter email address"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="phone">Phone</Label>
+            <Input
+              id="phone"
+              value={formData.phone || ''}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              placeholder="Enter phone number"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="location">Location</Label>
+            <Input
+              id="location"
+              value={formData.location || ''}
+              onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+              placeholder="Enter location"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="orderingDeadline">Ordering Deadline</Label>
+            <Input
+              id="orderingDeadline"
+              type="time"
+              value={formData.orderingDeadline || ''}
+              onChange={(e) => setFormData({ ...formData, orderingDeadline: e.target.value })}
             />
           </div>
 
@@ -511,119 +349,26 @@ function MenuItemDialog({ item, onSave, onDelete }: {
               id="description"
               value={formData.description || ''}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Enter item description"
+              placeholder="Enter vendor description"
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="image">Image URL</Label>
-            <Input
-              id="image"
-              value={formData.image || ''}
-              onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-              placeholder="Enter image URL"
+          <div className="flex items-center space-x-2">
+            <Switch
+              id="isActive"
+              checked={formData.isActive || false}
+              onCheckedChange={(checked) => setFormData({ ...formData, isActive: checked })}
             />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="category">Category</Label>
-            <Select 
-              value={formData.category || ''} 
-              onValueChange={(value) => setFormData({ ...formData, category: value })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Rice Dishes">Rice Dishes</SelectItem>
-                <SelectItem value="Traditional Staples">Traditional Staples</SelectItem>
-                <SelectItem value="Soup Dishes">Soup Dishes</SelectItem>
-                <SelectItem value="Bean Dishes">Bean Dishes</SelectItem>
-                <SelectItem value="Sides">Sides</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex justify-between items-center">
-              <Label>Price Tiers</Label>
-              <Button 
-                type="button" 
-                variant="outline" 
-                size="sm" 
-                onClick={addPriceTier}
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                Add Tier
-              </Button>
-            </div>
-            <div className="space-y-3">
-              {(formData.priceTiers || []).map((tier, index) => (
-                <div key={index} className="border rounded-lg p-3 space-y-2">
-                  <div className="flex justify-between items-center">
-                    <span className="text-sm font-medium">Tier {index + 1}</span>
-                    {formData.priceTiers && formData.priceTiers.length > 1 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => removePriceTier(index)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Input
-                      placeholder="Tier name"
-                      value={tier.name}
-                      onChange={(e) => updatePriceTier(index, 'name', e.target.value)}
-                    />
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder="Price"
-                      value={tier.price}
-                      onChange={(e) => updatePriceTier(index, 'price', parseFloat(e.target.value) || 0)}
-                    />
-                  </div>
-                  <Input
-                    placeholder="Description (optional)"
-                    value={tier.description || ''}
-                    onChange={(e) => updatePriceTier(index, 'description', e.target.value)}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="available"
-                checked={formData.available || false}
-                onCheckedChange={(checked) => setFormData({ ...formData, available: checked })}
-              />
-              <Label htmlFor="available">Generally Available</Label>
-            </div>
-
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="availableToday"
-                checked={formData.availableToday || false}
-                onCheckedChange={(checked) => setFormData({ ...formData, availableToday: checked })}
-              />
-              <Label htmlFor="availableToday">Available Today</Label>
-            </div>
+            <Label htmlFor="isActive">Active</Label>
           </div>
         </div>
 
         <DialogFooter className="flex justify-between">
-          {item && onDelete && (
+          {vendor && onDelete && (
             <Button
               variant="destructive"
               onClick={() => {
-                onDelete(item.id);
+                onDelete(vendor.id);
                 setIsOpen(false);
               }}
             >
@@ -636,7 +381,7 @@ function MenuItemDialog({ item, onSave, onDelete }: {
               Cancel
             </Button>
             <Button onClick={handleSave}>
-              {item ? 'Update' : 'Add'} Item
+              {vendor ? 'Update' : 'Add'} Vendor
             </Button>
           </div>
         </DialogFooter>
@@ -649,6 +394,7 @@ export function AdminDashboard() {
   const [orders, setOrders] = useState<Order[]>(mockOrders);
   const [menu, setMenu] = useState<MenuItem[]>(mockMenu);
   const [customers] = useState<Customer[]>(mockCustomers);
+  const [vendors, setVendors] = useState<Vendor[]>(mockVendors);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showAllTimeStats, setShowAllTimeStats] = useState(false);
 
@@ -669,27 +415,27 @@ export function AdminDashboard() {
     toast.success(`Order ${orderId} updated to ${newStatus}`);
   };
 
-  const handleSaveMenuItem = (item: MenuItem) => {
-    const existingIndex = menu.findIndex(m => m.id === item.id);
+  const handleSaveVendor = (vendor: Vendor) => {
+    const existingIndex = vendors.findIndex(v => v.id === vendor.id);
     if (existingIndex >= 0) {
-      setMenu(menu.map(m => m.id === item.id ? item : m));
-      toast.success('Menu item updated successfully');
+      setVendors(vendors.map(v => v.id === vendor.id ? vendor : v));
+      toast.success('Vendor updated successfully');
     } else {
-      setMenu([...menu, item]);
-      toast.success('Menu item added successfully');
+      setVendors([...vendors, vendor]);
+      toast.success('Vendor added successfully');
     }
   };
 
-  const handleDeleteMenuItem = (id: string) => {
-    setMenu(menu.filter(m => m.id !== id));
-    toast.success('Menu item deleted successfully');
+  const handleDeleteVendor = (id: string) => {
+    setVendors(vendors.filter(v => v.id !== id));
+    toast.success('Vendor deleted successfully');
   };
 
-  const toggleMenuItemToday = (id: string) => {
-    setMenu(menu.map(m => 
-      m.id === id ? { ...m, availableToday: !m.availableToday } : m
+  const toggleVendorStatus = (id: string) => {
+    setVendors(vendors.map(v => 
+      v.id === id ? { ...v, isActive: !v.isActive } : v
     ));
-    toast.success('Menu availability updated');
+    toast.success('Vendor status updated');
   };
 
   const getStatusColor = (status: string) => {
@@ -710,288 +456,314 @@ export function AdminDashboard() {
     }
   };
 
-  const pendingOrders = ordersToShow.filter(o => o.status === 'pending').length;
-  const preparingOrders = ordersToShow.filter(o => o.status === 'preparing').length;
-  const completedOrders = ordersToShow.filter(o => o.status === 'completed').length;
   const totalRevenue = ordersToShow.reduce((sum, order) => sum + order.total, 0);
+  const avgOrderValue = ordersToShow.length > 0 ? totalRevenue / ordersToShow.length : 0;
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8">
-      <div className="mb-8">
-        <h2 className="text-2xl mb-2">Admin Dashboard</h2>
-        <p className="text-gray-600">Manage orders, menu, and customers</p>
+    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">Admin Dashboard</h1>
+          <p className="text-gray-600 mt-1">Manage your ttChow marketplace platform</p>
+        </div>
       </div>
 
-      {/* Stats Overview */}
-      <div className="mb-8">
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <Switch
-                checked={showAllTimeStats}
-                onCheckedChange={setShowAllTimeStats}
-              />
-              <Label>{showAllTimeStats ? 'All Time Stats' : 'Daily Stats'}</Label>
+      {/* Date and Stats Controls */}
+      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+        <div className="flex items-center space-x-2">
+          <Calendar className="h-4 w-4" />
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="w-auto"
+          />
+        </div>
+        <div className="flex items-center space-x-2">
+          <Switch
+            id="allTime"
+            checked={showAllTimeStats}
+            onCheckedChange={setShowAllTimeStats}
+          />
+          <Label htmlFor="allTime">Show all-time stats</Label>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Total Orders</CardTitle>
+              <ShoppingBag className="h-4 w-4 text-gray-600" />
             </div>
-            {!showAllTimeStats && (
-              <div className="flex items-center space-x-2">
-                <Calendar className="h-4 w-4" />
-                <Input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-auto"
-                />
-              </div>
-            )}
-          </div>
-        </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{ordersToShow.length}</div>
+            <p className="text-xs text-gray-600 mt-1">
+              {showAllTimeStats ? 'All time' : 'Today'}
+            </p>
+          </CardContent>
+        </Card>
 
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Pending Orders</CardTitle>
-              <Clock className="h-4 w-4 text-yellow-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{pendingOrders}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Preparing</CardTitle>
-              <Package className="h-4 w-4 text-blue-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{preparingOrders}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Completed</CardTitle>
-              <CheckCircle className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{completedOrders}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Revenue</CardTitle>
-              <TrendingUp className="h-4 w-4 text-green-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">GH₵{totalRevenue.toFixed(2)}</div>
-              <p className="text-xs text-muted-foreground">
-                {showAllTimeStats ? 'All time' : new Date(selectedDate).toLocaleDateString()}
-              </p>
-            </CardContent>
-          </Card>
-        </div>
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Revenue</CardTitle>
+              <TrendingUp className="h-4 w-4 text-gray-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">GH₵ {totalRevenue.toFixed(2)}</div>
+            <p className="text-xs text-gray-600 mt-1">
+              {showAllTimeStats ? 'All time' : 'Today'}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Average Order</CardTitle>
+              <CalendarDays className="h-4 w-4 text-gray-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">GH₵ {avgOrderValue.toFixed(2)}</div>
+            <p className="text-xs text-gray-600 mt-1">Per order</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm">Active Vendors</CardTitle>
+              <Store className="h-4 w-4 text-gray-600" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{vendors.filter(v => v.isActive).length}</div>
+            <p className="text-xs text-gray-600 mt-1">Out of {vendors.length} total</p>
+          </CardContent>
+        </Card>
       </div>
 
-      <Tabs defaultValue="orders" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="orders">
-            <ShoppingBag className="h-4 w-4 mr-2" />
-            Orders
-          </TabsTrigger>
-          <TabsTrigger value="menu">
-            <ChefHat className="h-4 w-4 mr-2" />
-            Menu
-          </TabsTrigger>
-          <TabsTrigger value="customers">
-            <Users className="h-4 w-4 mr-2" />
-            Customers
-          </TabsTrigger>
+      {/* Main Content Tabs */}
+      <Tabs defaultValue="orders" className="space-y-4">
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="orders">Orders</TabsTrigger>
+          <TabsTrigger value="vendors">Vendors</TabsTrigger>
+          <TabsTrigger value="customers">Customers</TabsTrigger>
+          <TabsTrigger value="analytics">Analytics</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="orders" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">
-              Order Management {!showAllTimeStats && `- ${new Date(selectedDate).toLocaleDateString()}`}
-            </h3>
-          </div>
+        <TabsContent value="orders">
+          <Card>
+            <CardHeader>
+              <CardTitle>Orders</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {ordersToShow.length === 0 ? (
+                  <p className="text-center text-gray-500 py-8">No orders found for the selected period.</p>
+                ) : (
+                  ordersToShow.map((order) => (
+                    <div key={order.id} className="border rounded-lg p-4">
+                      <div className="flex justify-between items-start mb-3">
+                        <div>
+                          <div className="flex items-center space-x-2">
+                            <h3 className="font-medium">{order.id}</h3>
+                            <Badge className={getStatusColor(order.status)}>
+                              <div className="flex items-center space-x-1">
+                                {getStatusIcon(order.status)}
+                                <span className="capitalize">{order.status}</span>
+                              </div>
+                            </Badge>
+                          </div>
+                          <p className="text-sm text-gray-600">{order.customerName} • {order.customerEmail}</p>
+                          <p className="text-sm text-gray-500">{new Date(order.orderDate).toLocaleString()}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="font-medium">GH₵ {order.total.toFixed(2)}</p>
+                          {order.estimatedTime && (
+                            <p className="text-sm text-gray-500">{order.estimatedTime}</p>
+                          )}
+                        </div>
+                      </div>
 
-          {ordersToShow.length === 0 ? (
-            <Card>
-              <CardContent className="py-8 text-center text-gray-500">
-                No orders found for the selected period.
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {ordersToShow.map((order) => (
-                <Card key={order.id}>
-                  <CardHeader>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <CardTitle className="text-lg">Order #{order.id}</CardTitle>
-                        <CardDescription>
-                          {order.customerName} • {new Date(order.orderDate).toLocaleString()}
-                        </CardDescription>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Badge className={getStatusColor(order.status)}>
-                          {getStatusIcon(order.status)}
-                          <span className="ml-1 capitalize">{order.status}</span>
-                        </Badge>
-                        <span className="font-semibold text-orange-600">GH₵{order.total.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        {order.items.map((item, idx) => (
-                          <div key={idx} className="text-sm">
-                            <span className="font-medium">{item.menuItem.name}</span>
-                            <span className="text-gray-500"> × {item.quantity}</span>
-                            {item.notes && <p className="text-xs text-gray-500 ml-2">Note: {item.notes}</p>}
+                      <div className="space-y-2 mb-3">
+                        {order.items.map((item, index) => (
+                          <div key={index} className="text-sm">
+                            <span className="font-medium">{item.quantity}x {item.menuItem.name}</span>
+                            {item.notes && (
+                              <p className="text-gray-600 ml-4">Note: {item.notes}</p>
+                            )}
                           </div>
                         ))}
                       </div>
 
                       <div className="flex space-x-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateOrderStatus(order.id, 'pending')}
-                          disabled={order.status === 'pending'}
-                        >
-                          Pending
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateOrderStatus(order.id, 'preparing')}
-                          disabled={order.status === 'preparing'}
-                        >
-                          Preparing
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => updateOrderStatus(order.id, 'completed')}
-                          disabled={order.status === 'completed'}
-                        >
-                          Completed
-                        </Button>
+                        {order.status === 'pending' && (
+                          <Button 
+                            size="sm" 
+                            onClick={() => updateOrderStatus(order.id, 'preparing')}
+                          >
+                            Start Preparing
+                          </Button>
+                        )}
+                        {order.status === 'preparing' && (
+                          <Button 
+                            size="sm" 
+                            onClick={() => updateOrderStatus(order.id, 'completed')}
+                          >
+                            Mark Complete
+                          </Button>
+                        )}
                       </div>
                     </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
+                  ))
+                )}
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        <TabsContent value="menu" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Menu Management</h3>
-            <div className="flex space-x-4">
-              <Button 
-                variant="outline"
-                onClick={() => {
-                  const allAvailable = menu.every(item => item.availableToday);
-                  setMenu(menu.map(item => ({ ...item, availableToday: !allAvailable })));
-                  toast.success(allAvailable ? 'All items disabled for today' : 'All items enabled for today');
-                }}
-              >
-                <CalendarDays className="h-4 w-4 mr-2" />
-                Toggle All Today
-              </Button>
-              <MenuItemDialog onSave={handleSaveMenuItem} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {menu.map((item) => (
-              <Card key={item.id} className={!item.available ? 'opacity-60' : ''}>
-                <div className="aspect-video overflow-hidden rounded-t-lg">
-                  <ImageWithFallback
-                    src={item.image}
-                    alt={item.name}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <CardHeader>
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <CardTitle className="text-lg">{item.name}</CardTitle>
-                      <CardDescription className="mt-1">{item.description}</CardDescription>
-                    </div>
-                    <div className="flex flex-col space-y-1">
-                      <Badge variant={item.available ? 'default' : 'secondary'}>
-                        {item.available ? 'Available' : 'Unavailable'}
-                      </Badge>
-                      <Badge variant={item.availableToday ? 'default' : 'destructive'}>
-                        {item.availableToday ? 'Today' : 'Not Today'}
-                      </Badge>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <div className="text-lg font-semibold text-orange-600">
-                        From GH₵{item.priceTiers[0].price.toFixed(2)}
+        <TabsContent value="vendors">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Vendors</CardTitle>
+              <VendorDialog onSave={handleSaveVendor} />
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {vendors.map((vendor) => (
+                  <div key={vendor.id} className="border rounded-lg p-4">
+                    <div className="flex justify-between items-start">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-2 mb-2">
+                          <h3 className="font-medium">{vendor.name}</h3>
+                          <Badge variant={vendor.isActive ? "default" : "secondary"}>
+                            {vendor.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-gray-600">{vendor.email}</p>
+                        <p className="text-sm text-gray-600">{vendor.phone}</p>
+                        <p className="text-sm text-gray-600">{vendor.location}</p>
+                        <p className="text-sm text-gray-500">Deadline: {vendor.orderingDeadline}</p>
+                        {vendor.description && (
+                          <p className="text-sm text-gray-500 mt-1">{vendor.description}</p>
+                        )}
                       </div>
-                      <div className="text-sm text-gray-500">
-                        {item.priceTiers.length} price option{item.priceTiers.length > 1 ? 's' : ''} • {item.category}
-                      </div>
-                    </div>
-                    <div className="flex flex-col space-y-2">
-                      <div className="flex space-x-2">
-                        <MenuItemDialog 
-                          item={item} 
-                          onSave={handleSaveMenuItem}
-                          onDelete={handleDeleteMenuItem}
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          checked={vendor.isActive}
+                          onCheckedChange={() => toggleVendorStatus(vendor.id)}
+                        />
+                        <VendorDialog 
+                          vendor={vendor} 
+                          onSave={handleSaveVendor}
+                          onDelete={handleDeleteVendor}
                         />
                       </div>
-                      <Button
-                        variant={item.availableToday ? "destructive" : "default"}
-                        size="sm"
-                        onClick={() => toggleMenuItemToday(item.id)}
-                      >
-                        {item.availableToday ? 'Disable Today' : 'Enable Today'}
-                      </Button>
                     </div>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
-        <TabsContent value="customers" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Customer Management</h3>
-          </div>
-
+        <TabsContent value="customers">
           <Card>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Total Orders</TableHead>
-                  <TableHead>Total Spent</TableHead>
-                  <TableHead>Last Order</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {customers.map((customer) => (
-                  <TableRow key={customer.id}>
-                    <TableCell className="font-medium">{customer.name}</TableCell>
-                    <TableCell>{customer.email}</TableCell>
-                    <TableCell>{customer.totalOrders}</TableCell>
-                    <TableCell className="text-orange-600">GH₵{customer.totalSpent.toFixed(2)}</TableCell>
-                    <TableCell>{new Date(customer.lastOrder).toLocaleDateString()}</TableCell>
+            <CardHeader>
+              <CardTitle>Customers</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Total Orders</TableHead>
+                    <TableHead>Total Spent</TableHead>
+                    <TableHead>Last Order</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {customers.map((customer) => (
+                    <TableRow key={customer.id}>
+                      <TableCell className="font-medium">{customer.name}</TableCell>
+                      <TableCell>{customer.email}</TableCell>
+                      <TableCell>{customer.totalOrders}</TableCell>
+                      <TableCell>GH₵ {customer.totalSpent.toFixed(2)}</TableCell>
+                      <TableCell>{new Date(customer.lastOrder).toLocaleDateString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="analytics">
+          <Card>
+            <CardHeader>
+              <CardTitle>Analytics</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-medium mb-4">Order Status Distribution</h4>
+                  <div className="space-y-2">
+                    {['pending', 'preparing', 'completed'].map((status) => {
+                      const count = ordersToShow.filter(o => o.status === status).length;
+                      const percentage = ordersToShow.length > 0 ? (count / ordersToShow.length) * 100 : 0;
+                      
+                      return (
+                        <div key={status} className="flex items-center justify-between">
+                          <span className="capitalize">{status}</span>
+                          <div className="flex items-center space-x-2">
+                            <div className="w-20 bg-gray-200 rounded-full h-2">
+                              <div 
+                                className={`h-2 rounded-full ${
+                                  status === 'pending' ? 'bg-yellow-500' :
+                                  status === 'preparing' ? 'bg-blue-500' : 'bg-green-500'
+                                }`}
+                                style={{ width: `${percentage}%` }}
+                              />
+                            </div>
+                            <span className="text-sm text-gray-600">{count}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-medium mb-4">Platform Summary</h4>
+                  <div className="space-y-3">
+                    <div className="flex justify-between">
+                      <span>Total Customers</span>
+                      <span className="font-medium">{customers.length}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Total Vendors</span>
+                      <span className="font-medium">{vendors.length}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Active Vendors</span>
+                      <span className="font-medium">{vendors.filter(v => v.isActive).length}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Menu Items</span>
+                      <span className="font-medium">{menu.length}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
           </Card>
         </TabsContent>
       </Tabs>

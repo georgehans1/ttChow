@@ -1,3 +1,4 @@
+"use client";
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -9,40 +10,65 @@ import { useAuth } from '../App';
 import { toast } from 'sonner';
 
 export function LoginPage() {
+  const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
-  const { login, isLoading } = useAuth();
+  const { login, register, isLoading } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
-    if (!email || !password) {
-      setError('Please fill in all fields');
-      return;
-    }
-
-    try {
-      const success = await login(email, password);
-      if (success) {
-        toast.success('Successfully logged in!');
-      } else {
-        setError('Invalid email or password');
+    if (isLogin) {
+      if (!email || !password) {
+        setError('Please fill in all fields');
+        return;
       }
-    } catch (err) {
-      setError('Login failed. Please try again.');
+
+      try {
+        const success = await login(email, password);
+        if (success) {
+          toast.success('Successfully logged in!');
+        } else {
+          setError('Invalid email or password');
+        }
+      } catch (err) {
+        setError('Login failed. Please try again.');
+      }
+    } else {
+      if (!name || !email || !phone || !password) {
+        setError('Please fill in all fields');
+        return;
+      }
+
+      try {
+        const success = await register({ name, email, phone, password });
+        if (success) {
+          toast.success('Account created successfully!');
+        } else {
+          setError('Account already exists with this email');
+        }
+      } catch (err) {
+        setError('Registration failed. Please try again.');
+      }
     }
   };
 
-  const fillDemoCredentials = (role: 'customer' | 'admin') => {
+  const fillDemoCredentials = (role: 'customer' | 'admin' | 'vendor') => {
     if (role === 'customer') {
       setEmail('customer@example.com');
       setPassword('password');
-    } else {
+    } else if (role === 'admin') {
       setEmail('admin@example.com');
       setPassword('admin');
+    } else {
+      setEmail('vendor1@example.com');
+      setPassword('vendor123');
     }
+    setIsLogin(true);
   };
 
   return (
@@ -52,18 +78,32 @@ export function LoginPage() {
           <div className="flex justify-center mb-4">
             <TtChowLogo size="lg" />
           </div>
-          <p className="text-gray-600 mt-2">Welcome to turntabl's food ordering platform</p>
+          <p className="text-gray-600 mt-2">Welcome to Ghana's favorite food ordering platform</p>
         </div>
 
         <Card>
           <CardHeader>
-            <CardTitle>Welcome Back</CardTitle>
+            <CardTitle>{isLogin ? 'Welcome Back' : 'Create Account'}</CardTitle>
             <CardDescription>
-              Enter your credentials to access your account
+              {isLogin ? 'Enter your credentials to access your account' : 'Enter your details to create a new account'}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {!isLogin && (
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input
+                    id="name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Enter your full name"
+                    disabled={isLoading}
+                  />
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -75,6 +115,20 @@ export function LoginPage() {
                   disabled={isLoading}
                 />
               </div>
+
+              {!isLogin && (
+                <div className="space-y-2">
+                  <Label htmlFor="phone">Phone Number</Label>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Enter your phone number"
+                    disabled={isLoading}
+                  />
+                </div>
+              )}
 
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
@@ -99,34 +153,62 @@ export function LoginPage() {
                 className="w-full"
                 disabled={isLoading}
               >
-                {isLoading ? 'Signing in...' : 'Sign In'}
+                {isLoading ? (isLogin ? 'Signing in...' : 'Creating account...') : (isLogin ? 'Sign In' : 'Create Account')}
               </Button>
             </form>
 
-            <div className="mt-6 space-y-3">
-              <p className="text-sm text-gray-500 text-center">Demo Accounts:</p>
-              <div className="grid grid-cols-2 gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fillDemoCredentials('customer')}
-                  disabled={isLoading}
-                >
-                  Customer Demo
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fillDemoCredentials('admin')}
-                  disabled={isLoading}
-                >
-                  Admin Demo
-                </Button>
-              </div>
-              <p className="text-xs text-gray-400 text-center">
-                Click the buttons above to auto-fill demo credentials
-              </p>
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsLogin(!isLogin);
+                  setError('');
+                  setEmail('');
+                  setPassword('');
+                  setName('');
+                  setPhone('');
+                }}
+                className="text-sm text-blue-600 hover:text-blue-800"
+                disabled={isLoading}
+              >
+                {isLogin ? 'Need an account? Register here' : 'Already have an account? Sign in'}
+              </button>
             </div>
+
+            {isLogin && (
+              <div className="mt-6 space-y-3">
+                <p className="text-sm text-gray-500 text-center">Demo Accounts:</p>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fillDemoCredentials('customer')}
+                    disabled={isLoading}
+                  >
+                    Customer
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fillDemoCredentials('vendor')}
+                    disabled={isLoading}
+                  >
+                    Vendor
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fillDemoCredentials('admin')}
+                    disabled={isLoading}
+                  >
+                    Admin
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-400 text-center">
+                  Click the buttons above to auto-fill demo credentials
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
