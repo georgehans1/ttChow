@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "./ui/button";
 import {
   Card,
@@ -47,9 +47,11 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth, mockVendors, type Vendor } from "../App";
+import { useAuth, type Vendor } from "../App";
+import { db } from "@/lib/firebase";
+import { collection, doc, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import Link from "next/link";
 
-// Mock data with Ghana Cedi prices and images
 interface MenuItem {
   id: string;
   name: string;
@@ -85,460 +87,9 @@ interface Order {
   estimatedTime?: string;
   vendorId: string;
   vendorName: string;
+  customerId?: string;
+  customerEmail?: string;
 }
-
-const mockMenu: MenuItem[] = [
-  {
-    id: "1",
-    name: "Jollof Rice",
-    description:
-      "Aromatic rice cooked in rich tomato sauce with spices, served with choice of protein",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard portion with chicken",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Larger portion with premium meat and extra sides",
-      },
-    ],
-    category: "Rice Dishes",
-    image:
-      "https://images.unsplash.com/photo-1665332195309-9d75071138f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqb2xsb2YlMjByaWNlJTIwd2VzdCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEyOHww&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      spiceLevel: ["Mild", "Medium", "Hot"],
-      extras: [
-        { name: "Boiled Egg", price: 3.0 },
-        { name: "Fried Plantain", price: 5.0 },
-        { name: "Coleslaw", price: 4.0 },
-      ],
-    },
-  },
-  {
-    id: "2",
-    name: "Banku with Tilapia",
-    description:
-      "Traditional fermented corn and cassava dough with grilled tilapia and pepper sauce",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Single fish with banku and pepper",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Double fish with extra banku and okro stew",
-      },
-    ],
-    category: "Traditional Staples",
-    image:
-      "https://images.unsplash.com/photo-1642741580389-87dd75d913f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiYW5rdSUyMHRpbGFwaWElMjBnaGFuYSUyMGZpc2h8ZW58MXx8fHwxNzU2NDk0MTMyfDA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      spiceLevel: ["Mild", "Medium", "Hot", "Extra Hot"],
-      extras: [
-        { name: "Extra Fish", price: 15.0 },
-        { name: "Okro Stew", price: 8.0 },
-      ],
-    },
-  },
-  {
-    id: "3",
-    name: "Fufu with Light Soup",
-    description:
-      "Traditional pounded yam and cassava with aromatic light soup and assorted meat",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Single meat with standard fufu",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description: "Assorted meat with larger fufu portion",
-      },
-    ],
-    category: "Traditional Staples",
-    image:
-      "https://images.unsplash.com/photo-1741026079032-7cb660e44bad?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxmdWZ1JTIwc291cCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEzN3ww&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Extra Meat", price: 12.0 },
-        { name: "Fish", price: 10.0 },
-      ],
-    },
-  },
-  {
-    id: "4",
-    name: "Waakye",
-    description:
-      "Rice and beans cooked with millet leaves, served with stew, gari, and protein",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard portion with chicken and egg",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Large portion with fish, chicken, wele, and extras",
-      },
-    ],
-    category: "Rice Dishes",
-    image:
-      "https://images.unsplash.com/photo-1677142707414-e6ce16085a9a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx3YWFreWUlMjBnaGFuYSUyMHJpY2UlMjBiZWFuc3xlbnwxfHx8fDE3NTY0OTQxNDB8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Sausage", price: 6.0 },
-        { name: "Extra Gari", price: 2.0 },
-        { name: "Shito", price: 3.0 },
-      ],
-    },
-  },
-  {
-    id: "5",
-    name: "Red Red",
-    description:
-      "Black-eyed peas cooked in palm oil with fried plantains",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard beans with plantain",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description: "Extra beans, fish, and more plantain",
-      },
-    ],
-    category: "Bean Dishes",
-    image:
-      "https://images.unsplash.com/photo-1725781188275-5af87db22eb9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZWQlMjByZWQlMjBiZWFucyUyMHN0ZXclMjBwbGFudGFpbiUyMGdoYW5hfGVufDF8fHx8MTc1NjQ5NDE0OXww&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Fish", price: 10.0 },
-        { name: "Gari", price: 2.0 },
-      ],
-    },
-  },
-  {
-    id: "6",
-    name: "Kenkey with Fish",
-    description:
-      "Fermented corn dumpling served with grilled fish and hot pepper sauce",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "One kenkey ball with single fish",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Two kenkey balls with double fish and shrimp",
-      },
-    ],
-    category: "Traditional Staples",
-    image:
-      "https://images.unsplash.com/photo-1725393325387-07f0d4951528?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrZW5rZXklMjBmaXNoJTIwZ2hhbmElMjB0cmFkaXRpb25hbCUyMGZvb2R8ZW58MXx8fHwxNzU2NDk0MTU2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      spiceLevel: ["Mild", "Medium", "Hot"],
-      extras: [
-        { name: "Extra Fish", price: 12.0 },
-        { name: "Shrimp", price: 15.0 },
-      ],
-    },
-  },
-  {
-    id: "7",
-    name: "Omo Tuo with Groundnut Soup",
-    description:
-      "Rice balls served with rich groundnut soup and assorted meat",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description:
-          "Rice balls with chicken in groundnut soup",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Extra rice balls with assorted meat and fish",
-      },
-    ],
-    category: "Soup Dishes",
-    image:
-      "https://images.unsplash.com/photo-1591100497919-d3f8bab8ffab?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxvbW8lMjB0dW8lMjByaWNlJTIwYmFsbHMlMjBnaGFuYXxlbnwxfHx8fDE3NTY0OTQ0NjB8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Extra Meat", price: 12.0 },
-        { name: "Fish", price: 10.0 },
-        { name: "Extra Rice Balls", price: 6.0 },
-      ],
-    },
-  },
-  {
-    id: "8",
-    name: "Palava Sauce with Rice",
-    description:
-      "Spinach stew with dried fish, served with jasmine rice",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard portion with rice and fish",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description: "Large portion with extra fish and meat",
-      },
-    ],
-    category: "Soup Dishes",
-    image:
-      "https://images.unsplash.com/photo-1708782344137-21c48d98dfcc?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwYWxhdmElMjBzYXVjZSUyMGdoYW5hJTIwc3BpbmFjaCUyMHN0ZXd8ZW58MXx8fHwxNzU2NDk0NDY3fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Extra Fish", price: 12.0 },
-        { name: "Meat", price: 15.0 },
-      ],
-    },
-  },
-  {
-    id: "9",
-    name: "Okro Stew with Banku",
-    description:
-      "Traditional okra stew with tomatoes and fish, served with banku",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard okro stew with banku",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description: "Extra stew with assorted seafood",
-      },
-    ],
-    category: "Soup Dishes",
-    image:
-      "https://images.unsplash.com/photo-1650815232474-12d5b9375d63?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxva3JvJTIwc3RldyUyMGdoYW5hJTIwYWZyaWNhbiUyMGZvb2R8ZW58MXx8fHwxNzU2NDk0NDcwfDA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: false,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Crab", price: 20.0 },
-        { name: "Extra Fish", price: 12.0 },
-      ],
-    },
-  },
-  {
-    id: "10",
-    name: "Kontomire Stew with Ampesi",
-    description:
-      "Taro leaves stew with dried fish served with boiled yam and plantain",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Standard stew with boiled yam",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Extra stew with yam, plantain, and cassava",
-      },
-    ],
-    category: "Soup Dishes",
-    image:
-      "https://images.unsplash.com/photo-1741026079488-f22297dc3036?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrb250b21pcmUlMjBzdGV3JTIwZ2hhbmElMjB0YXJvJTIwbGVhdmVzfGVufDF8fHx8MTc1NjQ5NDQ3NXww&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Extra Fish", price: 10.0 },
-        { name: "Boiled Egg", price: 3.0 },
-      ],
-    },
-  },
-  {
-    id: "11",
-    name: "Plain Rice with Stew",
-    description:
-      "Jasmine rice served with rich tomato stew and your choice of protein",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Rice with chicken stew",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description: "Large portion with beef and extra stew",
-      },
-    ],
-    category: "Rice Dishes",
-    image:
-      "https://images.unsplash.com/photo-1640542509430-f529fdfce835?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwbGFpbiUyMHJpY2UlMjBnaGFuYSUyMHN0ZXclMjBjaGlja2VufGVufDF8fHx8MTc1NjQ5NDQ3OXww&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Beef", price: 18.0 },
-        { name: "Fried Plantain", price: 5.0 },
-        { name: "Boiled Egg", price: 3.0 },
-      ],
-    },
-  },
-  {
-    id: "12",
-    name: "Tuo Zaafi with Ayoyo Soup",
-    description:
-      "Northern Ghana millet balls with leafy vegetable soup",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description: "Tuo zaafi with meat soup",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Extra tuo zaafi with assorted meat and fish",
-      },
-    ],
-    category: "Traditional Staples",
-    image:
-      "https://images.unsplash.com/photo-1584789900011-0c3d178c58f8?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx0dW8lMjB6YWFmaSUyMG1pbGxldCUyMHBvcnJpZGdlJTIwZ2hhbmF8ZW58MXx8fHwxNzU2NDk0NDg2fDA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: true,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Guinea Fowl", price: 25.0 },
-        { name: "Dried Fish", price: 8.0 },
-      ],
-    },
-  },
-  {
-    id: "13",
-    name: "Konkonte with Palm Nut Soup",
-    description:
-      "Cassava flour swallow with rich palm nut soup and meat",
-    priceTiers: [
-      {
-        name: "Regular",
-        price: 40.0,
-        description:
-          "Standard konkonte with chicken palm nut soup",
-      },
-      {
-        name: "Premium",
-        price: 50.0,
-        description:
-          "Large portion with crab and assorted meat",
-      },
-    ],
-    category: "Traditional Staples",
-    image:
-      "https://images.unsplash.com/photo-1606964574834-a1d7040eb561?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxrb25rb250ZSUyMGNhc3NhdmElMjBmbG91ciUyMGdoYW5hJTIwbWVhbHxlbnwxfHx8fDE3NTY0OTQ0OTB8MA&ixlib=rb-4.1.0&q=80&w=1080",
-    available: true,
-    availableToday: false,
-    vendorId: "vendor-1",
-    options: {
-      extras: [
-        { name: "Crab", price: 20.0 },
-        { name: "Smoked Fish", price: 12.0 },
-      ],
-    },
-  },
-];
-
-const mockOrders: Order[] = [
-  {
-    id: "ORD-001",
-    items: [
-      {
-        menuItem: mockMenu[0],
-        quantity: 1,
-        options: {
-          priceTier: "Premium",
-          spiceLevel: "Hot",
-          extras: ["Boiled Egg", "Fried Plantain"],
-        },
-        notes: "Extra spicy please",
-      },
-    ],
-    total: 58.0,
-    status: "preparing",
-    orderDate: "2025-08-29T10:30:00Z",
-    estimatedTime: "15 mins",
-    vendorId: "vendor-1",
-    vendorName: "Mama Ama Kitchen",
-  },
-  {
-    id: "ORD-002",
-    items: [
-      {
-        menuItem: mockMenu[1],
-        quantity: 1,
-        options: {
-          priceTier: "Regular",
-          spiceLevel: "Hot",
-          extras: ["Extra Fish"],
-        },
-      },
-    ],
-    total: 55.0,
-    status: "completed",
-    orderDate: "2025-08-28T10:15:00Z",
-    vendorId: "vendor-1",
-    vendorName: "Mama Ama Kitchen",
-  },
-];
 
 function OrderDialog({
   menuItem,
@@ -553,12 +104,11 @@ function OrderDialog({
   const [selectedOptions, setSelectedOptions] = useState<
     Record<string, any>
   >({
-    priceTier: menuItem.priceTiers[0].name, // Default to first tier
+    priceTier: menuItem.priceTiers[0].name,
   });
   const [notes, setNotes] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
-  // Check if ordering is open for this vendor
   const isOrderingOpen = () => {
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
@@ -603,8 +153,6 @@ function OrderDialog({
 
     onOrder(orderData);
     setIsOpen(false);
-
-    // Reset form
     setQuantity(1);
     setSelectedOptions({
       priceTier: menuItem.priceTiers[0].name,
@@ -642,7 +190,7 @@ function OrderDialog({
             {menuItem.description}
           </DialogDescription>
         </DialogHeader>
-
+        {/* options */}
         <div className="space-y-4">
           {!canPlaceOrders && (
             <Alert variant="destructive">
@@ -652,7 +200,6 @@ function OrderDialog({
               </AlertDescription>
             </Alert>
           )}
-
           <div className="space-y-2">
             <Label>Price Option</Label>
             <div className="space-y-2">
@@ -696,7 +243,7 @@ function OrderDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between">
+          <div className="flex items_center justify_between">
             <Label>Quantity</Label>
             <div className="flex items-center space-x-2">
               <Button
@@ -850,8 +397,6 @@ function OrderDialog({
   );
 }
 
-// Changes made below
-
 export function CustomerDashboard() {
   const { user } = useAuth();
   const [selectedVendor, setSelectedVendor] =
@@ -860,9 +405,65 @@ export function CustomerDashboard() {
   const [selectedCategory, setSelectedCategory] =
     useState("All");
   const [currentOrder, setCurrentOrder] = useState<any[]>([]);
-  const [orders, setOrders] = useState<Order[]>(mockOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [showOrdersDialog, setShowOrdersDialog] = useState(false);
 
-  // Check if ordering is open for a specific vendor
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+
+  // Subscribe vendors/menu/orders
+  useEffect(() => {
+    const unsubVendors = onSnapshot(collection(db, 'vendors'), (snap) => {
+      const list: Vendor[] = snap.docs.map((d) => d.data() as Vendor);
+      setVendors(list);
+    });
+    const unsubMenu = onSnapshot(collection(db, 'menu'), (snap) => {
+      const list: MenuItem[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setMenu(list);
+    });
+    let unsubOrders = () => {};
+    if (user?.id) {
+      const q = query(collection(db, 'orders'), where('customerId', '==', user.id));
+      unsubOrders = onSnapshot(q, (snap) => {
+        const list: Order[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+        list.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime());
+        setOrders(list);
+      });
+    }
+    return () => {
+      unsubVendors();
+      unsubMenu();
+      if (unsubOrders) unsubOrders();
+    };
+  }, [user?.id]);
+
+  // Helpers used in multiple places (must be defined before render usage)
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "pending":
+        return "bg-yellow-100 text-yellow-800";
+      case "preparing":
+        return "bg-blue-100 text-blue-800";
+      case "completed":
+        return "bg-green-100 text-green-800";
+      default:
+        return "bg-gray-100 text-gray-800";
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Clock className="h-4 w-4" />;
+      case "preparing":
+        return <Package className="h-4 w-4" />;
+      case "completed":
+        return <CheckCircle className="h-4 w-4" />;
+      default:
+        return <Clock className="h-4 w-4" />;
+    }
+  };
+
   const isOrderingOpenForVendor = (vendor: Vendor) => {
     const now = new Date();
     const currentTime = now.getHours() * 60 + now.getMinutes();
@@ -871,21 +472,80 @@ export function CustomerDashboard() {
     return currentTime < deadlineTime;
   };
 
-  // If no vendor is selected, show vendor selection
+  const vendorMenu = useMemo(() => {
+    if (!selectedVendor) return [] as MenuItem[];
+    return menu.filter(
+      (item) =>
+        item.vendorId === selectedVendor.id &&
+        item.availableToday,
+    );
+  }, [menu, selectedVendor]);
+
+  const categories = useMemo(() => {
+    return [
+      "All",
+      ...Array.from(new Set(vendorMenu.map((item) => item.category))),
+    ];
+  }, [vendorMenu]);
+
+  const filteredMenu = useMemo(() => {
+    return vendorMenu.filter((item) => {
+      const matchesSearch =
+        item.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesCategory = selectedCategory === "All" || item.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [vendorMenu, searchTerm, selectedCategory]);
+
   if (!selectedVendor) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="mb-8">
-          <h2 className="text-2xl mb-2">
-            Welcome, {user?.name}!
-          </h2>
-          <p className="text-gray-600">
-            Choose a vendor to start ordering
-          </p>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl mb-2">Welcome, {user?.name}!</h2>
+              <p className="text-gray-600">Choose a vendor to start ordering</p>
+            </div>
+            {orders.length > 0 && (
+              <Link href="/orders">
+                <Button variant="outline">View all orders</Button>
+              </Link>
+            )}
+          </div>
         </div>
 
+        {orders.length > 0 && (
+          <div className="mb-8">
+            <h3 className="text-lg font-semibold mb-3">Your recent orders</h3>
+            <div className="space-y-3">
+              {orders.slice(0, 5).map((order) => (
+                <Card key={order.id}>
+                  <CardContent className="py-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-sm text-gray-700">Order #{order.id}</div>
+                        <div className="text-xs text-gray-500">{new Date(order.orderDate).toLocaleString()}</div>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <Badge className={getStatusColor(order.status)}>
+                          {getStatusIcon(order.status)}
+                          <span className="ml-1 capitalize">{order.status}</span>
+                        </Badge>
+                        <span className="text-sm font-medium">GH₵{order.total.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* For long histories, use the dedicated orders page */}
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {mockVendors
+          {vendors
             .filter((vendor) => vendor.isActive)
             .map((vendor) => {
               const canOrderFromVendor = isOrderingOpenForVendor(vendor);
@@ -976,46 +636,18 @@ export function CustomerDashboard() {
     );
   }
 
-  // Get ordering status for selected vendor
   const canPlaceOrdersForVendor = isOrderingOpenForVendor(selectedVendor);
-
-  // Show menu for selected vendor
-  const vendorMenu = mockMenu.filter(
-    (item) =>
-      item.vendorId === selectedVendor.id &&
-      item.availableToday,
-  );
-  const categories = [
-    "All",
-    ...Array.from(
-      new Set(vendorMenu.map((item) => item.category)),
-    ),
-  ];
-
-  const filteredMenu = vendorMenu.filter((item) => {
-    const matchesSearch =
-      item.name
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      item.description
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
-    const matchesCategory =
-      selectedCategory === "All" ||
-      item.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
 
   const handleAddToOrder = (orderData: any) => {
     if (!canPlaceOrdersForVendor) {
       toast.error(`Orders can only be placed before ${selectedVendor.orderingDeadline} for ${selectedVendor.name}`);
-      return;
+    } else {
+      setCurrentOrder([
+        ...currentOrder,
+        { ...orderData, id: Date.now().toString() },
+      ]);
+      toast.success("Item added to order!");
     }
-    setCurrentOrder([
-      ...currentOrder,
-      { ...orderData, id: Date.now().toString() },
-    ]);
-    toast.success("Item added to order!");
   };
 
   const getItemTotal = (item: any) => {
@@ -1037,7 +669,7 @@ export function CustomerDashboard() {
     return total;
   };
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (!canPlaceOrdersForVendor) {
       toast.error(`Orders can only be placed before ${selectedVendor.orderingDeadline} for ${selectedVendor.name}`);
       return;
@@ -1062,11 +694,17 @@ export function CustomerDashboard() {
       estimatedTime: `${selectedVendor.preparationTime || 30} mins`,
       vendorId: selectedVendor.id,
       vendorName: selectedVendor.name,
+      customerId: user?.id,
+      customerEmail: user?.email,
     };
 
-    setOrders([newOrder, ...orders]);
-    setCurrentOrder([]);
-    toast.success("Order placed successfully!");
+    try {
+      await setDoc(doc(db, 'orders', newOrder.id), newOrder as any);
+      setCurrentOrder([]);
+      toast.success("Order placed successfully!");
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to place order');
+    }
   };
 
   const removeFromOrder = (itemId: string) => {
@@ -1074,32 +712,6 @@ export function CustomerDashboard() {
       currentOrder.filter((item) => item.id !== itemId),
     );
     toast.info("Item removed from order");
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-800";
-      case "preparing":
-        return "bg-blue-100 text-blue-800";
-      case "completed":
-        return "bg-green-100 text-green-800";
-      default:
-        return "bg-gray-100 text-gray-800";
-    }
-  };
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "pending":
-        return <Clock className="h-4 w-4" />;
-      case "preparing":
-        return <Package className="h-4 w-4" />;
-      case "completed":
-        return <CheckCircle className="h-4 w-4" />;
-      default:
-        return <Clock className="h-4 w-4" />;
-    }
   };
 
   return (

@@ -1,6 +1,6 @@
 "use client";
-import { useState } from 'react';
-import { Users, ShoppingBag, ChefHat, Plus, Edit, Trash2, Clock, Package, CheckCircle, Calendar, TrendingUp, CalendarDays, Store } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Users, ShoppingBag, ChefHat, Plus, Edit, Trash2, Clock, Package, CheckCircle, Calendar, TrendingUp, CalendarDays, Store, Link as LinkIcon, UploadCloud } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from './ui/card';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -9,10 +9,12 @@ import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, Dialog
 import { Label } from './ui/label';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from './ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table';
 import { toast } from 'sonner';
+import { uploadImageFile } from '@/lib/storage';
+import { db } from '@/lib/firebase';
+import { collection, deleteDoc, doc, onSnapshot, setDoc, updateDoc, query, where } from 'firebase/firestore';
 
 // Types
 interface Vendor {
@@ -49,8 +51,8 @@ interface MenuItem {
 
 interface Order {
   id: string;
-  customerName: string;
-  customerEmail: string;
+  customerName?: string;
+  customerEmail?: string;
   items: {
     menuItem: MenuItem;
     quantity: number;
@@ -67,168 +69,16 @@ interface Customer {
   id: string;
   name: string;
   email: string;
-  totalOrders: number;
-  totalSpent: number;
-  lastOrder: string;
+  totalOrders?: number;
+  totalSpent?: number;
+  lastOrder?: string;
 }
 
-// Mock data with Ghana Cedi and authentic Ghanaian lunch dishes
-const mockMenu: MenuItem[] = [
-  {
-    id: '1',
-    name: 'Jollof Rice',
-    description: 'Aromatic rice cooked in rich tomato sauce with spices, served with choice of protein',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard portion with chicken' },
-      { name: 'Premium', price: 50.00, description: 'Larger portion with premium meat and extra sides' }
-    ],
-    category: 'Rice Dishes',
-    image: 'https://images.unsplash.com/photo-1665332195309-9d75071138f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqb2xsb2YlMjByaWNlJTIwd2VzdCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    vendorId: 'vendor-1',
-    options: {
-      spiceLevel: ['Mild', 'Medium', 'Hot'],
-      extras: [
-        { name: 'Boiled Egg', price: 3.00 },
-        { name: 'Fried Plantain', price: 5.00 },
-        { name: 'Coleslaw', price: 4.00 }
-      ]
-    }
-  },
-  {
-    id: '2',
-    name: 'Banku with Tilapia',
-    description: 'Traditional fermented corn and cassava dough with grilled tilapia and pepper sauce',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Single fish with banku and pepper' },
-      { name: 'Premium', price: 50.00, description: 'Double fish with extra banku and okro stew' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1642741580389-87dd75d913f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiYW5rdSUyMHRpbGFwaWElMjBnaGFuYSUyMGZpc2h8ZW58MXx8fHwxNzU2NDk0MTMyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    vendorId: 'vendor-2',
-    options: {
-      spiceLevel: ['Mild', 'Medium', 'Hot', 'Extra Hot'],
-      extras: [
-        { name: 'Extra Fish', price: 15.00 },
-        { name: 'Okro Stew', price: 8.00 }
-      ]
-    }
-  }
-];
-
-const mockOrders: Order[] = [
-  {
-    id: 'ORD-001',
-    customerName: 'John Doe',
-    customerEmail: 'customer@example.com',
-    items: [
-      {
-        menuItem: mockMenu[0],
-        quantity: 1,
-        options: { size: 'Large', extras: ['Grilled Chicken', 'Fried Plantain'] },
-        notes: 'Extra spicy please'
-      }
-    ],
-    total: 45.00,
-    status: 'preparing',
-    orderDate: '2025-08-29T10:30:00Z',
-    estimatedTime: '15 mins'
-  },
-  {
-    id: 'ORD-002',
-    customerName: 'Jane Smith',
-    customerEmail: 'jane@example.com',
-    items: [
-      {
-        menuItem: mockMenu[1],
-        quantity: 1,
-        options: { spiceLevel: 'Hot', extras: ['Extra Fish'] }
-      }
-    ],
-    total: 50.00,
-    status: 'pending',
-    orderDate: '2025-08-29T09:15:00Z'
-  }
-];
-
-const mockCustomers: Customer[] = [
-  {
-    id: '1',
-    name: 'John Doe',
-    email: 'customer@example.com',
-    totalOrders: 15,
-    totalSpent: 425.50,
-    lastOrder: '2025-08-29T10:30:00Z'
-  },
-  {
-    id: '2',
-    name: 'Jane Smith',
-    email: 'jane@example.com',
-    totalOrders: 8,
-    totalSpent: 240.00,
-    lastOrder: '2025-08-29T09:15:00Z'
-  },
-  {
-    id: '3',
-    name: 'Bob Johnson',
-    email: 'bob@example.com',
-    totalOrders: 22,
-    totalSpent: 680.75,
-    lastOrder: '2025-08-29T08:45:00Z'
-  }
-];
-
-const mockVendors: Vendor[] = [
-  {
-    id: 'vendor-1',
-    name: 'Mama Ama Kitchen',
-    phone: '+233241234567',
-    location: 'East Legon, Accra',
-    email: 'vendor1@example.com',
-    isActive: true,
-    orderingDeadline: '15:00', // 3:00 PM
-    createdAt: '2025-01-01T00:00:00Z',
-    image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXN0YXVyYW50JTIwa2l0Y2hlbiUyMGFmcmljYW58ZW58MXx8fHwxNzU2NDk0NzU1fDA&ixlib=rb-4.1.0&q=80&w=1080',
-    description: 'Authentic Ghanaian home-style cooking with recipes passed down through generations.',
-    rating: 4.8,
-    preparationTime: 25
-  },
-  {
-    id: 'vendor-2',
-    name: 'Kofi\'s Chop Bar',
-    phone: '+233244567890',
-    location: 'Osu, Accra',
-    email: 'vendor2@example.com',
-    isActive: true,
-    orderingDeadline: '16:00', // 4:00 PM
-    createdAt: '2025-01-01T00:00:00Z',
-    image: 'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXN0YXVyYW50JTIwZGluaW5nJTIwcm9vbXxlbnwxfHx8fDE3NTY0OTQ3NjB8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    description: 'Traditional chop bar serving hearty portions of local favorites at great prices.',
-    rating: 4.5,
-    preparationTime: 30
-  },
-  {
-    id: 'vendor-3',
-    name: 'Auntie Sarah\'s Place',
-    phone: '+233201234567',
-    location: 'Tema, Accra',
-    email: 'vendor3@example.com',
-    isActive: false,
-    orderingDeadline: '10:30',
-    createdAt: '2025-01-15T00:00:00Z',
-    description: 'Family-owned restaurant specializing in Northern Ghanaian cuisine.',
-    rating: 4.3,
-    preparationTime: 35
-  }
-];
-
-function VendorDialog({ vendor, onSave, onDelete }: { 
+function VendorDialog({ vendor, onSave, onDelete, onResetLink }: { 
   vendor?: Vendor; 
   onSave: (vendor: Vendor) => void;
   onDelete?: (id: string) => void;
+  onResetLink?: (payload: { email: string; link: string }) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [formData, setFormData] = useState<Partial<Vendor>>(
@@ -242,30 +92,79 @@ function VendorDialog({ vendor, onSave, onDelete }: {
       description: ''
     }
   );
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [resetLink, setResetLink] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name || !formData.phone || !formData.location || !formData.email) {
       toast.error('Please fill in all required fields');
       return;
     }
 
-    onSave({
-      id: vendor?.id || `vendor-${Date.now()}`,
-      createdAt: vendor?.createdAt || new Date().toISOString(),
-      ...formData
-    } as Vendor);
+    try {
+      setIsSubmitting(true);
+      let imageUrl = formData.image;
+      if (imageFile) {
+        imageUrl = await uploadImageFile(imageFile, `vendors`);
+      }
 
-    setIsOpen(false);
-    if (!vendor) {
-      setFormData({
-        name: '',
-        phone: '',
-        location: '',
-        email: '',
-        isActive: true,
-        orderingDeadline: '11:00',
-        description: ''
+      // Call admin API to create vendor and get password reset link
+      const res = await fetch('/api/admin/createVendor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+          location: formData.location,
+          description: formData.description || '',
+          orderingDeadline: formData.orderingDeadline || '11:00',
+          image: imageUrl || null,
+        }),
       });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to create vendor');
+
+      setResetLink(data.resetLink);
+      if (onResetLink && formData.email) {
+        onResetLink({ email: formData.email, link: data.resetLink });
+      }
+
+      const toSave: Vendor = {
+        id: vendor?.id || data.uid,
+        createdAt: vendor?.createdAt || new Date().toISOString(),
+        image: imageUrl || undefined,
+        isActive: formData.isActive ?? true,
+        name: formData.name!,
+        phone: formData.phone!,
+        location: formData.location!,
+        email: formData.email!,
+        orderingDeadline: formData.orderingDeadline || '11:00',
+        description: formData.description,
+      } as Vendor;
+
+      await setDoc(doc(db, 'vendors', toSave.id), toSave as any, { merge: true });
+      onSave(toSave);
+
+      toast.success('Vendor saved. Password reset link generated.');
+      setIsOpen(false);
+      if (!vendor) {
+        setFormData({
+          name: '',
+          phone: '',
+          location: '',
+          email: '',
+          isActive: true,
+          orderingDeadline: '11:00',
+          description: ''
+        });
+        setImageFile(null);
+      }
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save vendor');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -353,6 +252,14 @@ function VendorDialog({ vendor, onSave, onDelete }: {
             />
           </div>
 
+          <div className="space-y-2">
+            <Label>Image</Label>
+            <Input type="file" accept="image/*" onChange={(e) => setImageFile(e.target.files?.[0] || null)} />
+            {formData.image && !imageFile && (
+              <p className="text-xs text-gray-500">Existing image will be kept unless a new image is uploaded.</p>
+            )}
+          </div>
+
           <div className="flex items-center space-x-2">
             <Switch
               id="isActive"
@@ -361,15 +268,40 @@ function VendorDialog({ vendor, onSave, onDelete }: {
             />
             <Label htmlFor="isActive">Active</Label>
           </div>
+
+          {resetLink && (
+            <div className="rounded-md border p-3 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center space-x-2">
+                  <LinkIcon className="h-4 w-4" />
+                  <span className="truncate max-w-[260px]">{resetLink}</span>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigator.clipboard.writeText(resetLink)}
+                >
+                  Copy
+                </Button>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">You can also find this link attached to the vendor row after saving.</p>
+            </div>
+          )}
         </div>
 
         <DialogFooter className="flex justify-between">
           {vendor && onDelete && (
             <Button
               variant="destructive"
-              onClick={() => {
-                onDelete(vendor.id);
-                setIsOpen(false);
+              onClick={async () => {
+                try {
+                  await deleteDoc(doc(db, 'vendors', vendor.id));
+                  onDelete(vendor.id);
+                  setIsOpen(false);
+                } catch (e: any) {
+                  toast.error(e.message || 'Failed to delete vendor');
+                }
               }}
             >
               <Trash2 className="h-4 w-4 mr-2" />
@@ -380,8 +312,8 @@ function VendorDialog({ vendor, onSave, onDelete }: {
             <Button variant="outline" onClick={() => setIsOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSave}>
-              {vendor ? 'Update' : 'Add'} Vendor
+            <Button onClick={handleSave} disabled={isSubmitting}>
+              {isSubmitting ? 'Saving...' : vendor ? 'Update' : 'Add'} Vendor
             </Button>
           </div>
         </DialogFooter>
@@ -391,12 +323,39 @@ function VendorDialog({ vendor, onSave, onDelete }: {
 }
 
 export function AdminDashboard() {
-  const [orders, setOrders] = useState<Order[]>(mockOrders);
-  const [menu, setMenu] = useState<MenuItem[]>(mockMenu);
-  const [customers] = useState<Customer[]>(mockCustomers);
-  const [vendors, setVendors] = useState<Vendor[]>(mockVendors);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showAllTimeStats, setShowAllTimeStats] = useState(false);
+  const [recentResetLink, setRecentResetLink] = useState<{ email: string; link: string } | null>(null);
+
+  useEffect(() => {
+    const unsubVendors = onSnapshot(collection(db, 'vendors'), (snap) => {
+      const list: Vendor[] = snap.docs.map((d) => d.data() as Vendor);
+      setVendors(list);
+    });
+    const unsubMenu = onSnapshot(collection(db, 'menu'), (snap) => {
+      const list: MenuItem[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setMenu(list);
+    });
+    const unsubOrders = onSnapshot(collection(db, 'orders'), (snap) => {
+      const list: Order[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setOrders(list);
+    });
+    const qCustomers = query(collection(db, 'users'), where('role', '==', 'customer'));
+    const unsubCustomers = onSnapshot(qCustomers, (snap) => {
+      const list: Customer[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setCustomers(list);
+    });
+    return () => {
+      unsubVendors();
+      unsubMenu();
+      unsubOrders();
+      unsubCustomers();
+    };
+  }, []);
 
   // Filter orders by selected date
   const getOrdersForDate = (date: string) => {
@@ -408,34 +367,42 @@ export function AdminDashboard() {
 
   const ordersToShow = showAllTimeStats ? orders : getOrdersForDate(selectedDate);
 
-  const updateOrderStatus = (orderId: string, newStatus: Order['status']) => {
-    setOrders(orders.map(order => 
-      order.id === orderId ? { ...order, status: newStatus } : order
-    ));
-    toast.success(`Order ${orderId} updated to ${newStatus}`);
-  };
-
-  const handleSaveVendor = (vendor: Vendor) => {
-    const existingIndex = vendors.findIndex(v => v.id === vendor.id);
-    if (existingIndex >= 0) {
-      setVendors(vendors.map(v => v.id === vendor.id ? vendor : v));
-      toast.success('Vendor updated successfully');
-    } else {
-      setVendors([...vendors, vendor]);
-      toast.success('Vendor added successfully');
+  const updateOrderStatus = async (orderId: string, newStatus: Order['status']) => {
+    try {
+      await updateDoc(doc(db, 'orders', orderId), { status: newStatus });
+      toast.success(`Order ${orderId} updated to ${newStatus}`);
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to update order');
     }
   };
 
-  const handleDeleteVendor = (id: string) => {
-    setVendors(vendors.filter(v => v.id !== id));
-    toast.success('Vendor deleted successfully');
+  const handleSaveVendor = async (vendor: Vendor) => {
+    try {
+      await setDoc(doc(db, 'vendors', vendor.id), vendor as any, { merge: true });
+      toast.success('Vendor saved');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save vendor');
+    }
   };
 
-  const toggleVendorStatus = (id: string) => {
-    setVendors(vendors.map(v => 
-      v.id === id ? { ...v, isActive: !v.isActive } : v
-    ));
-    toast.success('Vendor status updated');
+  const handleDeleteVendor = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'vendors', id));
+      toast.success('Vendor deleted successfully');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to delete vendor');
+    }
+  };
+
+  const toggleVendorStatus = async (id: string) => {
+    try {
+      const vendor = vendors.find(v => v.id === id);
+      if (!vendor) return;
+      await updateDoc(doc(db, 'vendors', id), { isActive: !vendor.isActive });
+      toast.success('Vendor status updated');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to update status');
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -456,7 +423,7 @@ export function AdminDashboard() {
     }
   };
 
-  const totalRevenue = ordersToShow.reduce((sum, order) => sum + order.total, 0);
+  const totalRevenue = ordersToShow.reduce((sum, order) => sum + (order.total || 0), 0);
   const avgOrderValue = ordersToShow.length > 0 ? totalRevenue / ordersToShow.length : 0;
 
   return (
@@ -581,7 +548,7 @@ export function AdminDashboard() {
                               </div>
                             </Badge>
                           </div>
-                          <p className="text-sm text-gray-600">{order.customerName} • {order.customerEmail}</p>
+                          <p className="text-sm text-gray-600">{order.customerName || ''} {order.customerEmail ? `• ${order.customerEmail}` : ''}</p>
                           <p className="text-sm text-gray-500">{new Date(order.orderDate).toLocaleString()}</p>
                         </div>
                         <div className="text-right">
@@ -633,7 +600,7 @@ export function AdminDashboard() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Vendors</CardTitle>
-              <VendorDialog onSave={handleSaveVendor} />
+              <VendorDialog onSave={handleSaveVendor} onResetLink={(p) => setRecentResetLink(p)} />
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -654,6 +621,14 @@ export function AdminDashboard() {
                         {vendor.description && (
                           <p className="text-sm text-gray-500 mt-1">{vendor.description}</p>
                         )}
+                        {recentResetLink && recentResetLink.email === vendor.email && (
+                          <div className="mt-2 text-xs">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate max-w-[260px]">{recentResetLink.link}</span>
+                              <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(recentResetLink.link)}>Copy</Button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center space-x-2">
                         <Switch
@@ -664,6 +639,7 @@ export function AdminDashboard() {
                           vendor={vendor} 
                           onSave={handleSaveVendor}
                           onDelete={handleDeleteVendor}
+                          onResetLink={(p) => setRecentResetLink(p)}
                         />
                       </div>
                     </div>
@@ -685,9 +661,6 @@ export function AdminDashboard() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Total Orders</TableHead>
-                    <TableHead>Total Spent</TableHead>
-                    <TableHead>Last Order</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -695,9 +668,6 @@ export function AdminDashboard() {
                     <TableRow key={customer.id}>
                       <TableCell className="font-medium">{customer.name}</TableCell>
                       <TableCell>{customer.email}</TableCell>
-                      <TableCell>{customer.totalOrders}</TableCell>
-                      <TableCell>GH₵ {customer.totalSpent.toFixed(2)}</TableCell>
-                      <TableCell>{new Date(customer.lastOrder).toLocaleDateString()}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

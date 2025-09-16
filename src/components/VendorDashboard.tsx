@@ -1,5 +1,5 @@
 "use client";
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
@@ -14,6 +14,9 @@ import { ImageWithFallback } from './figma/ImageWithFallback';
 import { ChefHat, Plus, Edit, Trash2, Clock, Package, CheckCircle, Calendar, Settings, ShoppingBag } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../App';
+import { uploadImageFile } from '@/lib/storage';
+import { db } from '@/lib/firebase';
+import { collection, deleteDoc, doc, onSnapshot, query, setDoc, updateDoc, where, getDoc } from 'firebase/firestore';
 
 // Types
 interface MenuItem {
@@ -56,90 +59,6 @@ interface VendorSettings {
   preparationTime: number; // in minutes
 }
 
-// Mock data for vendor-specific menu items
-const mockVendorMenu: MenuItem[] = [
-  {
-    id: 'v1-1',
-    name: 'Jollof Rice',
-    description: 'Aromatic rice cooked in rich tomato sauce with spices, served with choice of protein',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Standard portion with chicken' },
-      { name: 'Premium', price: 50.00, description: 'Larger portion with premium meat and extra sides' }
-    ],
-    category: 'Rice Dishes',
-    image: 'https://images.unsplash.com/photo-1665332195309-9d75071138f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxqb2xsb2YlMjByaWNlJTIwd2VzdCUyMGFmcmljYW4lMjBmb29kfGVufDF8fHx8MTc1NjQ5NDEyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    vendorId: 'vendor-1',
-    options: {
-      spiceLevel: ['Mild', 'Medium', 'Hot'],
-      extras: [
-        { name: 'Boiled Egg', price: 3.00 },
-        { name: 'Fried Plantain', price: 5.00 },
-        { name: 'Coleslaw', price: 4.00 }
-      ]
-    }
-  },
-  {
-    id: 'v1-2',
-    name: 'Banku with Tilapia',
-    description: 'Traditional fermented corn and cassava dough with grilled tilapia and pepper sauce',
-    priceTiers: [
-      { name: 'Regular', price: 40.00, description: 'Single fish with banku and pepper' },
-      { name: 'Premium', price: 50.00, description: 'Double fish with extra banku and okro stew' }
-    ],
-    category: 'Traditional Staples',
-    image: 'https://images.unsplash.com/photo-1642741580389-87dd75d913f4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiYW5rdSUyMHRpbGFwaWElMjBnaGFuYSUyMGZpc2h8ZW58MXx8fHwxNzU2NDk0MTMyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    available: true,
-    availableToday: true,
-    vendorId: 'vendor-1',
-    options: {
-      spiceLevel: ['Mild', 'Medium', 'Hot', 'Extra Hot'],
-      extras: [
-        { name: 'Extra Fish', price: 15.00 },
-        { name: 'Okro Stew', price: 8.00 }
-      ]
-    }
-  }
-];
-
-const mockVendorOrders: Order[] = [
-  {
-    id: 'ORD-V1-001',
-    customerName: 'John Doe',
-    customerEmail: 'customer@example.com',
-    items: [
-      {
-        menuItem: mockVendorMenu[0],
-        quantity: 1,
-        options: { priceTier: 'Premium', spiceLevel: 'Hot', extras: ['Boiled Egg', 'Fried Plantain'] },
-        notes: 'Extra spicy please'
-      }
-    ],
-    total: 58.00,
-    status: 'pending',
-    orderDate: '2025-08-29T10:30:00Z',
-    vendorId: 'vendor-1'
-  },
-  {
-    id: 'ORD-V1-002',
-    customerName: 'Jane Smith',
-    customerEmail: 'jane@example.com',
-    items: [
-      {
-        menuItem: mockVendorMenu[1],
-        quantity: 1,
-        options: { priceTier: 'Regular', spiceLevel: 'Hot', extras: ['Extra Fish'] }
-      }
-    ],
-    total: 55.00,
-    status: 'preparing',
-    orderDate: '2025-08-29T09:15:00Z',
-    estimatedTime: '20 mins',
-    vendorId: 'vendor-1'
-  }
-];
-
 function MenuItemDialog({ item, onSave, onDelete }: { 
   item?: MenuItem; 
   onSave: (item: MenuItem) => void;
@@ -162,34 +81,60 @@ function MenuItemDialog({ item, onSave, onDelete }: {
       vendorId: user?.vendorId || ''
     }
   );
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!formData.name || !formData.description || !formData.priceTiers || formData.priceTiers.length === 0 || !formData.category) {
       toast.error('Please fill in all required fields');
       return;
     }
 
-    onSave({
-      id: item?.id || `v${user?.vendorId}-${Date.now()}`,
-      vendorId: user?.vendorId || '',
-      ...formData
-    } as MenuItem);
+    try {
+      setIsSubmitting(true);
+      let imageUrl = formData.image || '';
+      if (imageFile) {
+        imageUrl = await uploadImageFile(imageFile, `vendors/${user?.vendorId || 'unknown'}/menu`);
+      }
 
-    setIsOpen(false);
-    if (!item) {
-      setFormData({
-        name: '',
-        description: '',
-        priceTiers: [
-          { name: 'Regular', price: 40.00, description: 'Standard portion' },
-          { name: 'Premium', price: 50.00, description: 'Large portion with extras' }
-        ],
-        category: '',
-        image: '',
-        available: true,
-        availableToday: true,
-        vendorId: user?.vendorId || ''
-      });
+      const toSave: MenuItem = {
+        id: item?.id || `v${user?.vendorId}-${Date.now()}`,
+        vendorId: user?.vendorId || '',
+        image: imageUrl,
+        name: formData.name!,
+        description: formData.description!,
+        priceTiers: formData.priceTiers!,
+        category: formData.category!,
+        available: formData.available ?? true,
+        availableToday: formData.availableToday ?? true,
+      };
+
+      await setDoc(doc(db, 'menu', toSave.id), toSave as any, { merge: true });
+
+      onSave(toSave);
+
+      setIsOpen(false);
+      if (!item) {
+        setFormData({
+          name: '',
+          description: '',
+          priceTiers: [
+            { name: 'Regular', price: 40.00, description: 'Standard portion' },
+            { name: 'Premium', price: 50.00, description: 'Large portion with extras' }
+          ],
+          category: '',
+          image: '',
+          available: true,
+          availableToday: true,
+          vendorId: user?.vendorId || ''
+        });
+        setImageFile(null);
+      }
+      toast.success('Menu item saved');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save item');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -254,12 +199,12 @@ function MenuItemDialog({ item, onSave, onDelete }: {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="image">Image URL</Label>
+            <Label htmlFor="image">Image</Label>
             <Input
               id="image"
-              value={formData.image || ''}
-              onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-              placeholder="Enter image URL"
+              type="file"
+              accept="image/*"
+              onChange={(e) => setImageFile(e.target.files?.[0] || null)}
             />
           </div>
 
@@ -360,9 +305,14 @@ function MenuItemDialog({ item, onSave, onDelete }: {
           {item && onDelete && (
             <Button
               variant="destructive"
-              onClick={() => {
-                onDelete(item.id);
-                setIsOpen(false);
+              onClick={async () => {
+                try {
+                  await deleteDoc(doc(db, 'menu', item.id));
+                  onDelete(item.id);
+                  setIsOpen(false);
+                } catch (e: any) {
+                  toast.error(e.message || 'Failed to delete item');
+                }
               }}
             >
               <Trash2 className="h-4 w-4 mr-2" />
@@ -373,8 +323,8 @@ function MenuItemDialog({ item, onSave, onDelete }: {
             <Button variant="outline" onClick={() => setIsOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleSave}>
-              {item ? 'Update' : 'Add'} Item
+            <Button onClick={handleSave} disabled={isSubmitting}>
+              {isSubmitting ? 'Saving...' : item ? 'Update' : 'Add'} Item
             </Button>
           </div>
         </DialogFooter>
@@ -384,11 +334,15 @@ function MenuItemDialog({ item, onSave, onDelete }: {
 }
 
 function VendorSettingsDialog({ settings, onSave }: {
-  settings: VendorSettings;
-  onSave: (settings: VendorSettings) => void;
+  settings: { orderingDeadline: string; isAcceptingOrders: boolean; preparationTime: number };
+  onSave: (settings: { orderingDeadline: string; isAcceptingOrders: boolean; preparationTime: number }) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const [formData, setFormData] = useState<VendorSettings>(settings);
+  const [formData, setFormData] = useState(settings);
+
+  useEffect(() => {
+    setFormData(settings);
+  }, [settings]);
 
   const handleSave = () => {
     onSave(formData);
@@ -460,23 +414,75 @@ function VendorSettingsDialog({ settings, onSave }: {
 
 export function VendorDashboard() {
   const { user } = useAuth();
-  const [orders, setOrders] = useState<Order[]>(mockVendorOrders);
-  const [menu, setMenu] = useState<MenuItem[]>(mockVendorMenu);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [menu, setMenu] = useState<MenuItem[]>([]);
   const [vendorSettings, setVendorSettings] = useState<VendorSettings>({
     orderingDeadline: '11:00',
     isAcceptingOrders: true,
     preparationTime: 30
   });
 
-  // Filter to only show this vendor's data
-  const vendorOrders = orders.filter(order => order.vendorId === user?.vendorId);
-  const vendorMenu = menu.filter(item => item.vendorId === user?.vendorId);
+  // Subscribe to vendor settings from vendor doc to stay in sync with Admin
+  useEffect(() => {
+    if (!user?.vendorId) return;
+    const vref = doc(db, 'vendors', user.vendorId);
+    const unsub = onSnapshot(vref, (snap) => {
+      if (snap.exists()) {
+        const v = snap.data() as any;
+        setVendorSettings({
+          orderingDeadline: v.orderingDeadline || '11:00',
+          isAcceptingOrders: v.isActive ?? true,
+          preparationTime: v.preparationTime || 30,
+        });
+      }
+    });
+    return () => unsub();
+  }, [user?.vendorId]);
 
-  const updateOrderStatus = (orderId: string, newStatus: Order['status']) => {
-    setOrders(orders.map(order => 
-      order.id === orderId ? { ...order, status: newStatus } : order
-    ));
-    toast.success(`Order ${orderId} updated to ${newStatus}`);
+  // Persist vendor settings changes
+  const handleSaveVendorSettings = async (settings: VendorSettings) => {
+    setVendorSettings(settings);
+    try {
+      if (!user?.vendorId) return;
+      await updateDoc(doc(db, 'vendors', user.vendorId), {
+        orderingDeadline: settings.orderingDeadline,
+        isActive: settings.isAcceptingOrders,
+        preparationTime: settings.preparationTime,
+      });
+      toast.success('Settings saved');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to save settings');
+    }
+  };
+
+  // Subscribe to this vendor's data
+  useEffect(() => {
+    if (!user?.vendorId) return;
+    const qMenu = query(collection(db, 'menu'), where('vendorId', '==', user.vendorId));
+    const unsubMenu = onSnapshot(qMenu, (snap) => {
+      const list: MenuItem[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setMenu(list);
+    });
+
+    const qOrders = query(collection(db, 'orders'), where('vendorId', '==', user.vendorId));
+    const unsubOrders = onSnapshot(qOrders, (snap) => {
+      const list: Order[] = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+      setOrders(list);
+    });
+
+    return () => {
+      unsubMenu();
+      unsubOrders();
+    };
+  }, [user?.vendorId]);
+
+  const updateOrderStatus = async (orderId: string, newStatus: Order['status']) => {
+    try {
+      await updateDoc(doc(db, 'orders', orderId), { status: newStatus });
+      toast.success(`Order ${orderId} updated to ${newStatus}`);
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to update order');
+    }
   };
 
   const handleSaveMenuItem = (item: MenuItem) => {
@@ -490,16 +496,24 @@ export function VendorDashboard() {
     }
   };
 
-  const handleDeleteMenuItem = (id: string) => {
-    setMenu(menu.filter(m => m.id !== id));
-    toast.success('Menu item deleted successfully');
+  const handleDeleteMenuItem = async (id: string) => {
+    try {
+      await deleteDoc(doc(db, 'menu', id));
+      toast.success('Menu item deleted successfully');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to delete item');
+    }
   };
 
-  const toggleMenuItemToday = (id: string) => {
-    setMenu(menu.map(m => 
-      m.id === id ? { ...m, availableToday: !m.availableToday } : m
-    ));
-    toast.success('Menu availability updated');
+  const toggleMenuItemToday = async (id: string) => {
+    try {
+      const itm = menu.find(m => m.id === id);
+      if (!itm) return;
+      await updateDoc(doc(db, 'menu', id), { availableToday: !itm.availableToday });
+      toast.success('Menu availability updated');
+    } catch (e: any) {
+      toast.error(e.message || 'Failed to update availability');
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -520,20 +534,20 @@ export function VendorDashboard() {
     }
   };
 
-  const pendingOrders = vendorOrders.filter(o => o.status === 'pending').length;
-  const preparingOrders = vendorOrders.filter(o => o.status === 'preparing').length;
-  const completedOrders = vendorOrders.filter(o => o.status === 'completed').length;
-  const totalRevenue = vendorOrders.reduce((sum, order) => sum + order.total, 0);
+  const pendingOrders = orders.filter(o => o.status === 'pending').length;
+  const preparingOrders = orders.filter(o => o.status === 'preparing').length;
+  const completedOrders = orders.filter(o => o.status === 'completed').length;
+  const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
 
   return (
     <div className="max-w-7xl mx-auto px-6 py-8">
       <div className="mb-8">
-        <div className="flex justify-between items-start">
+        <div className="flex justify_between items-start">
           <div>
             <h2 className="text-2xl mb-2">Welcome, {user?.name}!</h2>
             <p className="text-gray-600">Manage your restaurant orders and menu</p>
           </div>
-          <VendorSettingsDialog settings={vendorSettings} onSave={setVendorSettings} />
+          <VendorSettingsDialog settings={vendorSettings} onSave={handleSaveVendorSettings} />
         </div>
       </div>
 
@@ -578,7 +592,7 @@ export function VendorDashboard() {
       </div>
 
       <Tabs defaultValue="orders" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w_full grid-cols-2">
           <TabsTrigger value="orders">
             <ShoppingBag className="h-4 w-4 mr-2" />
             Orders
@@ -590,11 +604,11 @@ export function VendorDashboard() {
         </TabsList>
 
         <TabsContent value="orders" className="space-y-6">
-          <div className="flex justify-between items-center">
+          <div className="flex justify_between items-center">
             <h3 className="text-lg font-semibold">Order Management</h3>
           </div>
 
-          {vendorOrders.length === 0 ? (
+          {orders.length === 0 ? (
             <Card>
               <CardContent className="py-8 text-center text-gray-500">
                 No orders yet today.
@@ -602,10 +616,10 @@ export function VendorDashboard() {
             </Card>
           ) : (
             <div className="space-y-4">
-              {vendorOrders.map((order) => (
+              {orders.map((order) => (
                 <Card key={order.id}>
                   <CardHeader>
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify_between items-start">
                       <div>
                         <CardTitle className="text-lg">Order #{order.id}</CardTitle>
                         <CardDescription>
@@ -671,13 +685,13 @@ export function VendorDashboard() {
         </TabsContent>
 
         <TabsContent value="menu" className="space-y-6">
-          <div className="flex justify-between items-center">
+          <div className="flex justify_between items-center">
             <h3 className="text-lg font-semibold">Menu Management</h3>
             <MenuItemDialog onSave={handleSaveMenuItem} />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {vendorMenu.map((item) => (
+            {menu.map((item) => (
               <Card key={item.id} className={!item.available ? 'opacity-60' : ''}>
                 <div className="aspect-video overflow-hidden rounded-t-lg">
                   <ImageWithFallback
@@ -687,7 +701,7 @@ export function VendorDashboard() {
                   />
                 </div>
                 <CardHeader>
-                  <div className="flex justify-between items-start">
+                  <div className="flex justify_between items-start">
                     <div>
                       <CardTitle className="text-lg">{item.name}</CardTitle>
                       <CardDescription className="mt-1">{item.description}</CardDescription>
@@ -703,7 +717,7 @@ export function VendorDashboard() {
                   </div>
                 </CardHeader>
                 <CardContent>
-                  <div className="flex justify-between items-center">
+                  <div className="flex justify_between items-center">
                     <div>
                       <div className="text-lg font-semibold text-orange-600">
                         From GH₵{item.priceTiers[0].price.toFixed(2)}

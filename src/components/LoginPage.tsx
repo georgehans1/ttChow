@@ -8,6 +8,8 @@ import { Alert, AlertDescription } from './ui/alert';
 import { TtChowLogo } from './TtChowLogo';
 import { useAuth } from '../App';
 import { toast } from 'sonner';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export function LoginPage() {
   const [isLogin, setIsLogin] = useState(true);
@@ -57,18 +59,17 @@ export function LoginPage() {
     }
   };
 
-  const fillDemoCredentials = (role: 'customer' | 'admin' | 'vendor') => {
-    if (role === 'customer') {
-      setEmail('customer@example.com');
-      setPassword('password');
-    } else if (role === 'admin') {
-      setEmail('admin@example.com');
-      setPassword('admin');
-    } else {
-      setEmail('vendor1@example.com');
-      setPassword('vendor123');
+  const handleForgotPassword = async () => {
+    if (!email) {
+      toast.error('Enter your email first');
+      return;
     }
-    setIsLogin(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast.success('Password reset email sent. Check your inbox');
+    } catch (e: any) {
+      toast.error(e?.message || 'Failed to send reset email');
+    }
   };
 
   return (
@@ -157,6 +158,17 @@ export function LoginPage() {
               </Button>
             </form>
 
+            <div className="mt-3 text-right">
+              <button
+                type="button"
+                onClick={handleForgotPassword}
+                className="text-sm text-blue-600 hover:text-blue-800"
+                disabled={isLoading}
+              >
+                Forgot password?
+              </button>
+            </div>
+
             <div className="mt-4 text-center">
               <button
                 type="button"
@@ -174,41 +186,6 @@ export function LoginPage() {
                 {isLogin ? 'Need an account? Register here' : 'Already have an account? Sign in'}
               </button>
             </div>
-
-            {isLogin && (
-              <div className="mt-6 space-y-3">
-                <p className="text-sm text-gray-500 text-center">Demo Accounts:</p>
-                <div className="grid grid-cols-3 gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fillDemoCredentials('customer')}
-                    disabled={isLoading}
-                  >
-                    Customer
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fillDemoCredentials('vendor')}
-                    disabled={isLoading}
-                  >
-                    Vendor
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fillDemoCredentials('admin')}
-                    disabled={isLoading}
-                  >
-                    Admin
-                  </Button>
-                </div>
-                <p className="text-xs text-gray-400 text-center">
-                  Click the buttons above to auto-fill demo credentials
-                </p>
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>
