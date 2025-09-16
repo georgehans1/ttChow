@@ -81,10 +81,27 @@ export default function OrdersPage() {
     if (!user?.id) return;
     setLoading(true);
     try {
-      // Single orderBy on orderDate with equality filter on customerId (minimizes index needs)
+      // Build role-aware base query
+      const baseFilters = () => {
+        if (user.role === 'vendor') {
+          if (!user.vendorId) return null;
+          return [where("vendorId", "==", user.vendorId)];
+        }
+        // default to customer view
+        return [where("customerId", "==", user.id)];
+      };
+
+      const filters = baseFilters();
+      if (!filters) {
+        setOrders([]);
+        setHasMore(false);
+        setCursor(null);
+        return;
+      }
+
       const baseQ = query(
         collection(db, "orders"),
-        where("customerId", "==", user.id),
+        ...filters,
         orderBy("orderDate", "desc"),
         limit(pageSize)
       );
@@ -109,7 +126,7 @@ export default function OrdersPage() {
     setHasMore(true);
     if (user?.id) loadOrders(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, user?.role, (user as any)?.vendorId]);
 
   if (isLoading) {
     return (
@@ -128,8 +145,8 @@ export default function OrdersPage() {
       <div className="max-w-5xl mx-auto px-6 py-8 space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">My Orders</h1>
-            <p className="text-gray-600">Your complete order history</p>
+            <h1 className="text-2xl font-semibold">{user?.role === 'vendor' ? 'Vendor Orders' : 'My Orders'}</h1>
+            <p className="text-gray-600">{user?.role === 'vendor' ? 'Orders for your vendor account' : 'Your complete order history'}</p>
           </div>
           <Link href="/">
             <Button variant="outline">Back</Button>
@@ -139,7 +156,7 @@ export default function OrdersPage() {
         {orders.length === 0 && !loading ? (
           <Card>
             <CardContent className="py-10 text-center text-gray-500">
-              You haven't placed any orders yet.
+              {user?.role === 'vendor' ? 'No orders for this vendor yet.' : "You haven't placed any orders yet."}
             </CardContent>
           </Card>
         ) : (

@@ -498,6 +498,13 @@ export function CustomerDashboard() {
     });
   }, [vendorMenu, searchTerm, selectedCategory]);
 
+  const filteredOrders = useMemo(() => {
+    if (selectedVendor) {
+      return orders.filter((o) => o.vendorId === selectedVendor.id);
+    }
+    return orders;
+  }, [orders, selectedVendor]);
+
   if (!selectedVendor) {
     return (
       <div className="max-w-7xl mx-auto px-6 py-8">
@@ -669,6 +676,25 @@ export function CustomerDashboard() {
     return total;
   };
 
+  // Remove any undefined values recursively so Firestore accepts the payload
+  const sanitizeForFirestore = (value: any): any => {
+    if (Array.isArray(value)) {
+      return value.map(sanitizeForFirestore);
+    }
+    if (value && typeof value === 'object') {
+      const sanitized: any = {};
+      Object.keys(value).forEach((key) => {
+        const v = (value as any)[key];
+        if (v !== undefined) {
+          const cleaned = sanitizeForFirestore(v);
+          sanitized[key] = cleaned;
+        }
+      });
+      return sanitized;
+    }
+    return value;
+  };
+
   const handlePlaceOrder = async () => {
     if (!canPlaceOrdersForVendor) {
       toast.error(`Orders can only be placed before ${selectedVendor.orderingDeadline} for ${selectedVendor.name}`);
@@ -699,7 +725,8 @@ export function CustomerDashboard() {
     };
 
     try {
-      await setDoc(doc(db, 'orders', newOrder.id), newOrder as any);
+      const payload = sanitizeForFirestore(newOrder) as any;
+      await setDoc(doc(db, 'orders', newOrder.id), payload);
       setCurrentOrder([]);
       toast.success("Order placed successfully!");
     } catch (e: any) {
@@ -992,15 +1019,15 @@ export function CustomerDashboard() {
             Order History
           </h3>
 
-          {orders.length === 0 ? (
+          {filteredOrders.length === 0 ? (
             <Card>
               <CardContent className="py-8 text-center text-gray-500">
-                You haven't placed any orders yet.
+                {selectedVendor ? `You have no orders with ${selectedVendor.name} yet.` : "You haven't placed any orders yet."}
               </CardContent>
             </Card>
           ) : (
             <div className="space-y-4">
-              {orders.map((order) => (
+              {filteredOrders.map((order) => (
                 <Card key={order.id}>
                   <CardHeader>
                     <div className="flex justify-between items-start">
@@ -1047,8 +1074,7 @@ export function CustomerDashboard() {
                               {item.menuItem.name}
                             </span>
                             <span className="text-gray-500">
-                              {" "}
-                              × {item.quantity}
+                              {" "}× {item.quantity}
                             </span>
                             {item.notes && (
                               <p className="text-xs text-gray-500">
@@ -1057,7 +1083,34 @@ export function CustomerDashboard() {
                             )}
                           </div>
                           <span>
-                            GH₵{getItemTotal(item).toFixed(2)}
+                            GH₵
+                            {(() => {
+                              const tier =
+                                item.menuItem.priceTiers.find(
+                                  (t) =>
+                                    t.name ===
+                                    item.options.priceTier,
+                                ) || item.menuItem.priceTiers[0];
+                              let total = tier.price * item.quantity;
+                              if (
+                                item.options?.extras?.length &&
+                                item.menuItem.options?.extras
+                              ) {
+                                item.options.extras.forEach(
+                                  (ex: string) => {
+                                    const extra =
+                                      item.menuItem.options!.extras!.find(
+                                        (e) => e.name === ex,
+                                      );
+                                    if (extra)
+                                      total +=
+                                        extra.price *
+                                        item.quantity;
+                                  },
+                                );
+                              }
+                              return total.toFixed(2);
+                            })()}
                           </span>
                         </div>
                       ))}
